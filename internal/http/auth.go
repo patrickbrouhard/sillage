@@ -374,6 +374,12 @@ func (h *AuthHandler) serveKeys(w http.ResponseWriter, r *http.Request, sessionH
 	path := r.URL.Path
 	var err error
 	switch {
+	case path == "/api/v1/api-keys/confirm" && r.Method == http.MethodPost:
+		h.confirmKey(w, r)
+		return
+	case path == "/api/v1/api-keys/issue" && r.Method == http.MethodPost:
+		h.issueConfirmedKey(w, r, sessionHash)
+		return
 	case path == "/api/v1/api-keys" && r.Method == http.MethodGet:
 		var keys []auth.APIKey
 		keys, err = h.keys.List(r.Context())
