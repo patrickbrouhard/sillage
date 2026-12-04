@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -90,7 +91,7 @@ func TestWriteWorkflow(t *testing.T) {
 				}
 			}
 			// Inclure les échappements courts et longs ainsi que du texte UTF-8 multioctet.
-			prefix := "<>&é東京\n\"\\\t\x00"
+			prefix := "nebulosa <>&é東京\n\"\\\t\x00"
 			body := prefix + strings.Repeat("x", noteBudget-noteJSONBytes(prefix, 0))
 			call("save_note", noteArgs{1, body + "x", 0}, false)
 			call("save_note", noteArgs{1, body, 0}, true)
@@ -98,11 +99,27 @@ func TestWriteWorkflow(t *testing.T) {
 			if r := call("save_note", noteArgs{1, "", 0}, false); !strings.Contains(r, "note_conflict") {
 				t.Fatal(r)
 			}
+			if r := call("search_videos", map[string]string{"query": "nebulosa python"}, true); !strings.Contains(r, `"total":1`) {
+				t.Fatal("note and tag missing from search")
+			}
 			n, err := l.notes.Get(ctx, 1)
 			if err != nil || n.ContentMD != body || n.Revision != 1 {
 				t.Fatal("stored note differs", err)
 			}
 		})
+	}
+}
+
+func TestReimportSelectsExactSource(t *testing.T) {
+	lib := testLibrary(t)
+	imported, err := exampleProvider{}.Extract(context.Background(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := lib.create(t, time.Now(), video.VideoSource{Provider: "local", Title: "First"}, imported)
+	r, err := video.NewService(lib.videos, exampleProvider{}).AddVideo(context.Background(), imported.CanonicalURL)
+	if err != nil || r.Created || r.Video.ID != v.ID || r.SourceID != v.Sources[1].ID {
+		t.Fatal(r, err)
 	}
 }
 
@@ -191,5 +208,66 @@ func TestRESTAndMCPAcquisitionContention(t *testing.T) {
 				t.Fatal("second acquisition reached provider")
 			}
 		})
+	}
+}
+
+func TestChunkedWriteTransportLimits(t *testing.T) {
+	lib := testLibrary(t)
+	v := lib.create(t, time.Now(), video.VideoSource{Provider: "local", Title: "Test"})
+	srv := httptest.NewUnstartedServer(nil)
+	origin := "http://" + srv.Listener.Addr().String()
+	adapter, err := New(context.Background(), lib.readers, []string{origin}, Writers{Notes: lib.notes})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer adapter.Close()
+	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		grant := ""
+		if r.Header.Get("Authorization") == "Bearer fixture" {
+			grant = createNote
+		}
+		adapter.ServeHTTP(w, r.WithContext(auth.WithAPIKey(r.Context(), auth.APIKey{WritePermissions: grant})))
+	})
+	srv.Start()
+	defer srv.Close()
+	call := func(tool, args string, size int, writer bool) (int, string) {
+		t.Helper()
+		payload := fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":%q,"arguments":%s}}`, tool, args)
+		req, err := http.NewRequest("POST", origin+"/mcp", io.NopCloser(strings.NewReader(payload+strings.Repeat(" ", size-len(payload)))))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("MCP-Protocol-Version", "2025-11-25")
+		if writer {
+			req.Header.Set("Authorization", "Bearer fixture")
+		}
+		res, err := srv.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		data, err := io.ReadAll(res.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.StatusCode, string(data)
+	}
+	args := fmt.Sprintf(`{"video_id":%d,"expected_revision":0,"content_md":"test"}`, v.ID)
+	for _, tc := range []struct {
+		name, args string
+		size       int
+		writer     bool
+	}{
+		{"save_note", args, MaxRequestBytes + 1, false}, {"get_video", `{"video_id":1}`, MaxRequestBytes + 1, true},
+		{"save_note", args, MaxRequestBytes + noteBudget + 1, true},
+	} {
+		if status, _ := call(tc.name, tc.args, tc.size, tc.writer); status != 413 {
+			t.Fatal(tc.name, status)
+		}
+	}
+	if status, body := call("save_note", args, MaxRequestBytes+noteBudget, true); status != 200 || !strings.Contains(body, `"created":true`) {
+		t.Fatal(status, body)
 	}
 }
