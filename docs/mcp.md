@@ -184,6 +184,17 @@ La vérification précède le traitement des sauvegardes identiques. Une révisi
 `note_conflict`. Après conflit, interruption ou réponse perdue, relire la note et comparer le texte
 avant une nouvelle écriture. Chaque étape du parcours reste indépendante.
 
+La description de `save_note` et les bornes de `expected_revision` dans `tools/list`
+reflètent les droits de la clé. Avec le profil Enrichissement, seule la valeur 0 est
+annoncée. Si le client envoie une révision positive valide, il reçoit
+`permission_denied` avec le droit manquant `mcp:note:replace`. Le refus inverse
+indique `mcp:note:create` pour une tentative de création par une clé limitée au
+remplacement. Un client qui valide le schéma avant l’envoi peut refuser l’appel
+localement ; la description de l’outil précise aussi la restriction pour ce cas.
+Le serveur décide avant tout accès à la note. Une création autorisée
+avec la révision 0 sur une note déjà présente reste un conflit de révision.
+Les outils entièrement absents du catalogue restent traités comme inconnus par le SDK.
+
 Pour citer, lire `get_transcript` en format `timed`. Copier les identifiants Sillage et
 le `start_ms` exact du fragment. Un lien ordinaire convient pour une reformulation.
 La [syntaxe de citation](01-product-and-ux.md#44-callouts-en-lecture) conserve le texte cité.
@@ -203,6 +214,7 @@ Une erreur d’outil a `isError: true` et, dans les deux canaux,
 | Code stable | Situation |
 | --- | --- |
 | `invalid_arguments` | Forme, ID, enum ou limite du service invalide |
+| `permission_denied` | Arguments valides de `save_note`, mais droit de création ou de remplacement manquant |
 | `video_not_found` | Vidéo inconnue |
 | `source_not_found` | Source inconnue ou appartenant à une autre vidéo |
 | `note_not_found` | Aucune note enregistrée |

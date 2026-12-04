@@ -9,6 +9,7 @@ import (
 	"github.com/patrickbrouhard/sillage/internal/video"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -83,8 +84,38 @@ func TestAuthenticatedSDKClientAndRevocation(t *testing.T) {
 		}
 		if scope == createNote || scope == replaceNote {
 			revision := int64(0)
+			missing := replaceNote
+			description := "only create"
 			if scope == replaceNote {
 				revision = 1
+				missing = createNote
+				description = "only replace"
+			}
+			for _, tool := range catalog.Tools {
+				if tool.Name != "save_note" {
+					continue
+				}
+				props := tool.InputSchema.(map[string]any)["properties"].(map[string]any)
+				r := props["expected_revision"].(map[string]any)
+				if !strings.Contains(tool.Description, description) || !strings.Contains(r["description"].(string), description) ||
+					r["minimum"] != float64(revision) || (scope == createNote && r["maximum"] != float64(0)) {
+					t.Fatal("catalogue incompatible avec la clé", scope, r, tool.Description)
+				}
+			}
+			// Le refus précède la consultation de la cible. Une requête invalide
+			// conserve en revanche son erreur de forme, même pour l'autre opération.
+			for _, id := range []video.VideoID{v.ID, v.ID + 100} {
+				denied := call(t, c, "save_note", noteArgs{id, "privé", 1 - revision})
+				if msg := assertCode(t, denied, "permission_denied").Message; !strings.Contains(msg, missing) || strings.Contains(msg, "privé") {
+					t.Fatal("unexpected permission message", msg)
+				}
+			}
+			for _, args := range []any{
+				noteArgs{0, "x", 1 - revision}, noteArgs{v.ID, "x", -1},
+				map[string]any{"video_id": v.ID, "expected_revision": 1 - revision},
+				map[string]any{"video_id": v.ID, "expected_revision": 1 - revision, "content_md": "", "extra": true},
+			} {
+				assertCode(t, call(t, c, "save_note", args), "invalid_arguments")
 			}
 			result, err := c.CallTool(ctx, &sdk.CallToolParams{Name: "save_note", Arguments: noteArgs{v.ID, scope, revision}})
 			if err != nil || result.IsError {

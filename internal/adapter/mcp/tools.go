@@ -173,6 +173,7 @@ func register[In, Out any](
 	name, description string,
 	refine func(*jsonschema.Schema),
 	read func(context.Context, In) (Out, error),
+	restrictCatalog ...func(*jsonschema.Schema),
 ) {
 	// La permission mcp:read est limitée au catalogue explicite des quatre lectures.
 	// Ajouter un outil impose une décision d'autorisation, jamais une extension implicite.
@@ -186,6 +187,15 @@ func register[In, Out any](
 	}
 	input.AdditionalProperties = &jsonschema.Schema{Not: &jsonschema.Schema{}}
 	refine(input)
+	// La validation commune précède l'autorisation métier. Seule la copie publiée
+	// restreint les valeurs suggérées au client selon les droits de sa clé.
+	advertised := input
+	if len(restrictCatalog) > 0 {
+		advertised = input.CloneSchemas()
+		for _, restrict := range restrictCatalog {
+			restrict(advertised)
+		}
+	}
 	resolved, err := input.Resolve(&jsonschema.ResolveOptions{ValidateDefaults: true})
 	if err != nil {
 		panic(err)
@@ -202,7 +212,7 @@ func register[In, Out any](
 	server.AddTool(&sdk.Tool{
 		Name:         name,
 		Description:  description,
-		InputSchema:  input,
+		InputSchema:  advertised,
 		OutputSchema: output,
 		Annotations: &sdk.ToolAnnotations{
 			ReadOnlyHint:    effects.readOnly,
@@ -334,6 +344,10 @@ func tooLarge(limit, size int, lowerBound bool) *sdk.CallToolResult {
 
 func publicError(err error) (string, string) {
 	switch {
+	case errors.Is(err, errNoteCreateDenied):
+		return "permission_denied", "This key cannot create notes. Creation requires mcp:note:create."
+	case errors.Is(err, errNoteReplaceDenied):
+		return "permission_denied", "This key cannot replace existing notes. Replacement requires mcp:note:replace."
 	case errors.Is(err, context.DeadlineExceeded):
 		return "deadline_exceeded", "Tool deadline exceeded. Reconcile any write before retrying."
 	case errors.Is(err, context.Canceled):

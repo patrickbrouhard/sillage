@@ -95,7 +95,12 @@ func TestWriteWorkflow(t *testing.T) {
 			body := prefix + strings.Repeat("x", noteBudget-noteJSONBytes(prefix, 0))
 			call("save_note", noteArgs{1, body + "x", 0}, false)
 			call("save_note", noteArgs{1, body, 0}, true)
-			call("save_note", noteArgs{1, "replacement", 1}, false)
+			if r := call("save_note", noteArgs{1, "replacement", 1}, false); !strings.Contains(r, `"code":"permission_denied"`) {
+				t.Fatal(r)
+			}
+			if r := call("save_note", noteArgs{1, body + "x", 1}, false); !strings.Contains(r, `"code":"invalid_arguments"`) {
+				t.Fatal(r)
+			}
 			if r := call("save_note", noteArgs{1, "", 0}, false); !strings.Contains(r, "note_conflict") {
 				t.Fatal(r)
 			}

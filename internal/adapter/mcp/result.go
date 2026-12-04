@@ -108,7 +108,7 @@ func resultCode(result *sdk.CallToolResult) string {
 	switch envelope.Error.Code {
 	case "metadata_fetch_failed", "metadata_provider_unavailable", "transcript_not_available", "transcript_selection_ambiguous", "transcript_fetch_failed", "note_conflict", "invalid_arguments", "video_not_found", "source_not_found", "note_not_found",
 		"transcript_not_found", "transcript_read_failed", "response_too_large",
-		"deadline_exceeded", "canceled", "busy", "internal_error":
+		"deadline_exceeded", "canceled", "busy", "internal_error", "permission_denied":
 		return envelope.Error.Code
 	default:
 		return "internal_error"

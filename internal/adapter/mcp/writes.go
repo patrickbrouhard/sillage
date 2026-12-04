@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	_ "embed"
+	"errors"
 	"strconv"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -79,6 +80,9 @@ const createNote = "mcp:note:create"
 const replaceNote = "mcp:note:replace"
 const noteBudget = 1 << 20
 
+var errNoteCreateDenied = errors.New("note creation not permitted")
+var errNoteReplaceDenied = errors.New("note replacement not permitted")
+
 // noteJSONBytes compte les octets du JSON compact produit par JSON.stringify dans l'éditeur.
 func noteJSONBytes(content string, revision int64) int {
 	size := len(`{"content_md":"","expected_revision":}`) + len(strconv.FormatInt(revision, 10)) + len(content)
@@ -148,24 +152,40 @@ func (h *Handler) addWrites(server *sdk.Server, w Writers, key auth.APIKey) {
 			return result, nil
 		})
 	}
-	if key.Allows(createNote) || key.Allows(replaceNote) {
-		register(server, h, "save_note", "Save complete Markdown. Revision 0 creates only an absent note. For replacements reread on conflict or uncertain outcome.", func(s *jsonschema.Schema) {
+	canCreate, canReplace := key.Allows(createNote), key.Allows(replaceNote)
+	if canCreate || canReplace {
+		usage := "This key can create a missing note with expected_revision 0 or replace an existing note with its current positive revision."
+		if !canReplace {
+			usage = "This key can only create a missing note with expected_revision 0. Existing notes cannot be replaced with this key."
+		} else if !canCreate {
+			usage = "This key can only replace an existing note with its current positive expected_revision. Creating a missing note requires a different permission."
+		}
+		register(server, h, "save_note", "Save complete Markdown. "+usage+" Reread the note on conflict or uncertain outcome.", func(s *jsonschema.Schema) {
 			positiveIDs(s)
 			r := s.Properties["expected_revision"]
 			r.Minimum = ptr(0.0)
-			if !key.Allows(replaceNote) {
-				r.Maximum = ptr(0.0)
-			}
-			if !key.Allows(createNote) {
-				r.Minimum = ptr(1.0)
-			}
+			r.Description = usage
 			s.Properties["content_md"].Description = noteSyntax
 		}, func(ctx context.Context, in noteArgs) (noteReceipt, error) {
-			if in.Revision == 0 && !key.Allows(createNote) || in.Revision > 0 && !key.Allows(replaceNote) || noteJSONBytes(in.Content, in.Revision) > noteBudget {
+			if noteJSONBytes(in.Content, in.Revision) > noteBudget {
 				return noteReceipt{}, video.ErrInvalidInput
+			}
+			if in.Revision == 0 && !canCreate {
+				return noteReceipt{}, errNoteCreateDenied
+			}
+			if in.Revision > 0 && !canReplace {
+				return noteReceipt{}, errNoteReplaceDenied
 			}
 			r, err := w.Notes.Save(ctx, in.VideoID, in.Content, in.Revision)
 			return noteReceipt{in.VideoID, r.Note.Revision, r.Created, utc(r.Note.UpdatedAt)}, err
+		}, func(s *jsonschema.Schema) {
+			r := s.Properties["expected_revision"]
+			if !canReplace {
+				r.Maximum = ptr(0.0)
+			}
+			if !canCreate {
+				r.Minimum = ptr(1.0)
+			}
 		})
 	}
 }
