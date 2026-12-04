@@ -22,14 +22,14 @@ func (r *AuthRepository) CreateKey(ctx context.Context, key auth.APIKey, session
 	}
 	now := time.Now().UTC()
 	result, err := tx.ExecContext(ctx, `
- INSERT INTO api_keys (id, name, token_hash, permission, created_at, expires_at)
- SELECT ?, ?, ?, ?, ?, ?
+ INSERT INTO api_keys (id, name, token_hash, permission, write_permissions, created_at, expires_at)
+ SELECT ?, ?, ?, ?, ?, ?, ?
  FROM web_sessions AS s
  JOIN owner AS o
      ON o.id = s.owner_id AND o.version = s.owner_version
  WHERE s.token_hash = ?
      AND s.expires_at > ?
- `, key.ID, key.Name, key.Hash, key.Permission, key.CreatedAt.UnixMilli(), expires, sessionHash, now.UnixMilli())
+ `, key.ID, key.Name, key.Hash, key.Permission, key.WritePermissions, key.CreatedAt.UnixMilli(), expires, sessionHash, now.UnixMilli())
 	if err != nil {
 		return err
 	}
@@ -50,6 +50,7 @@ func (r *AuthRepository) ListKeys(ctx context.Context) ([]auth.APIKey, error) {
      id,
      name,
      permission,
+     write_permissions,
      created_at,
      expires_at,
      revoked_at
@@ -65,7 +66,7 @@ func (r *AuthRepository) ListKeys(ctx context.Context) ([]auth.APIKey, error) {
 		var key auth.APIKey
 		var created int64
 		var expires, revoked sql.NullInt64
-		if err := rows.Scan(&key.ID, &key.Name, &key.Permission, &created, &expires, &revoked); err != nil {
+		if err := rows.Scan(&key.ID, &key.Name, &key.Permission, &key.WritePermissions, &created, &expires, &revoked); err != nil {
 			return nil, err
 		}
 		key.CreatedAt = time.UnixMilli(created).UTC()
@@ -84,19 +85,25 @@ func (r *AuthRepository) ListKeys(ctx context.Context) ([]auth.APIKey, error) {
 
 // CheckKey compare une empreinte aléatoire indexée, jamais un secret en clair.
 func (r *AuthRepository) CheckKey(ctx context.Context, hash string, now time.Time) error {
-	var found int
+	_, err := r.LookupKey(ctx, hash, now)
+	return err
+}
+
+// LookupKey vérifie expiration et révocation dans la lecture des permissions.
+func (r *AuthRepository) LookupKey(ctx context.Context, hash string, now time.Time) (auth.APIKey, error) {
+	var key auth.APIKey
 	err := r.db.QueryRowContext(ctx, `
- SELECT 1
+ SELECT id,write_permissions
  FROM api_keys
  WHERE token_hash = ?
      AND permission = 'mcp:read'
      AND revoked_at IS NULL
      AND (expires_at IS NULL OR expires_at > ?)
- `, hash, now.UnixMilli()).Scan(&found)
+ `, hash, now.UnixMilli()).Scan(&key.ID, &key.WritePermissions)
 	if errors.Is(err, sql.ErrNoRows) {
-		return auth.ErrAPIKey
+		return auth.APIKey{}, auth.ErrAPIKey
 	}
-	return err
+	return key, err
 }
 
 // RevokeKey est idempotent même pour un identifiant déjà révoqué ou inconnu.
