@@ -11,6 +11,23 @@ Référence des contrats et procédure : [docs/mcp.md](../../docs/mcp.md#compati
 Ce fichier décrit les essais agents, le déploiement isolé et les mesures réellement observés.
 Les tests automatisés constituent une validation séparée.
 
+## Recette d’enrichissement avec un agent
+
+Utiliser une bibliothèque de recette, une vidéo YouTube disposant de sous-titres automatiques
+originaux et une clé « Enrichir la bibliothèque ». La [recette Authelia](../manual/oidc/README.md)
+permet d’exercer aussi la confirmation de cette clé. Configurer le Bearer dans l’environnement
+du client selon [Clés API](../../docs/api-keys.md).
+
+1. Demander à l’agent d’importer la vidéo, de lire les sous-titres, d’attribuer des tags et de créer une note contenant un résumé et une citation horodatée. Fournir l’URL, sans lui indiquer la syntaxe des références.
+2. Sur la fiche Web, comparer le passage cité au fragment de transcription et activer son horloge. Vérifier la source et la position. Rechercher un terme du résumé et un tag, puis retrouver la vidéo.
+3. Demander à l’agent de reprendre le parcours pour la même URL. Vérifier la réutilisation de la vidéo et de la transcription, les tags sans doublon et la conservation de la note.
+4. Avec une seconde clé autorisant le remplacement, faire lire la note par l’agent, modifier et sauvegarder le texte dans l’éditeur, puis demander la sauvegarde à la révision précédemment lue. Vérifier le conflit et la conservation de l’édition Web.
+5. Révoquer la clé et vérifier le refus du prochain appel du client déjà connecté.
+
+Consigner le client, le modèle, la version négociée et les étapes effectivement observées.
+Les tests SDK couvrent le transport ; la restitution de la transcription et le choix d'une
+référence pertinente par un modèle se vérifient dans son hôte réel.
+
 ## Environnement observé le 26 octobre 2026
 
 - Serveur : Sillage en cours d’implémentation, SDK Go officiel v1.8.0, Go 1.27.1,
