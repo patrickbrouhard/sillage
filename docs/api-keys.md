@@ -9,10 +9,14 @@ l'ensemble de la bibliothèque. Aucun accès REST ou administratif par clé n'es
 
 Navigation → Paramètres · Clés API permet de créer, consulter les métadonnées et
 révoquer les clés individuellement ou globalement, sans arrêter le serveur.
+La liste présente le niveau d’accès, le statut et les dates de chaque clé. Le menu « ••• » donne accès aux permissions détaillées et à la révocation individuelle. La révocation globale est située sous la liste.
+
+« Nouvelle clé » ouvre le formulaire avec le profil Lecture seule sélectionné. Accès complet inclut le remplacement des notes. Enrichissement ajoute du contenu et préserve les notes existantes. Personnalisé permet de sélectionner les cinq opérations d’écriture. La lecture est commune à toutes les clés. Pour un profil avec écriture, « Continuer » affiche le récapitulatif et la confirmation d’identité dans la même fenêtre.
+
 Le nom est obligatoire (128 octets maximum). L'expiration est absolue et facultative ;
 l'absence d'expiration doit être choisie explicitement dans l'interface.
 Le secret est affiché une seule fois après création et disparaît à la fermeture de
-l'encart, au départ de la page, au verrouillage ou lors d'un remplacement de session.
+la fenêtre, au départ de la page, au verrouillage ou lors d'un remplacement de session.
 Une sonde périodique ou un retour de focus confirmant la même session conserve le secret
 et n'invalide pas une création en attente.
 Il n'est pas conservé dans le stockage du navigateur. La copie exige un contexte
@@ -44,7 +48,7 @@ une émission tardive après déconnexion. La session courante suffit pour émet
 | `mcp:note:create` | Création avec révision attendue 0 |
 | `mcp:note:replace` | Remplacement avec révision attendue positive |
 
-Le bouton « Enrichir la bibliothèque » sélectionne les quatre premiers droits. Le remplacement
+Le profil « Enrichissement » sélectionne les quatre premiers droits. Le remplacement
 de notes personnelles se choisit séparément. Le formulaire appelle `POST /api/v1/api-keys/confirm`
 avec le nom, l’expiration, les permissions et la méthode choisie. En mode local le propriétaire
 présente son mot de passe. En OIDC le fournisseur reçoit `max_age=0` et le callback exige

@@ -874,30 +874,74 @@ html:has(.images-selector:modal, .image-viewer:modal) { overflow: hidden; scroll
 
 .auth-shell { display: contents; }
 
-/* Les secrets longs et les formulaires restent lisibles sur petit écran. */
-.api-keys-page form {
-  display: grid;
-  gap: 1rem;
-  max-width: 40rem;
-  margin-block: 1.5rem;
+/* La liste réserve les actions à la dernière colonne, même sur écran étroit. */
+.key-header, .key-toolbar, .key-buttons, .key-footer { display: flex; align-items: center; gap: 12px; }
+.key-header, .key-toolbar { justify-content: space-between; }
+.key-header h1, .key-dialog .key-header h2 { margin: 0; }
+.key-toolbar { margin-top: 20px; font-size: 14px; color: var(--muted); }
+.key-list { list-style: none; padding: 0; margin: 4px 0 0; }
+.key-row { display: grid; grid-template-columns: minmax(100px, 1fr) 85px repeat(2, minmax(96px, .55fr)) auto; align-items: center; gap: 16px; padding: 13px 15px; background: var(--surface); border: 1px solid var(--subtle); }
+.key-row + .key-row { border-top: 0; }
+.key-row:first-child { border-radius: 10px 10px 0 0; }
+.key-row:last-child { border-radius: 0 0 10px 10px; }
+.key-row:only-child { border-radius: 10px; }
+.key-name, .key-date, .key-summary { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.key-name span, .key-date span, .key-dialog small, .key-summary span { color: var(--muted); font-size: 13px; }
+.key-date { font-size: 14px; }
+.key-status { border-radius: 20px; background: var(--tag); color: var(--muted); font-size: 12px; font-weight: 600; justify-self: start; padding: 4px 10px; }
+.key-status[data-active="true"] { background: light-dark(#e4f2e9,#203d34); color: light-dark(#275d40,#a6d9bb); }
+.key-actions { position: relative; }
+.key-more { min-width: 40px; min-height: 40px; padding: 5px; letter-spacing: 1px; border-color: transparent; }
+.key-dropdown { position: absolute; z-index: 3; right: 0; top: 100%; padding: 5px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 4px 16px #09152826; }
+.key-dropdown button { display: block; width: 100%; padding: 9px 14px; border: 0; background: transparent; color: var(--text); white-space: nowrap; text-align: left; cursor: pointer; }
+.key-dropdown button:hover { background: var(--hover); }
+.key-dropdown button:disabled { opacity: .5; }
+.key-footer { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--subtle); }
+.key-danger, .key-dropdown .key-danger { color: var(--error); }
+.key-footer .button { border-color: var(--error-border); }
+.key-primary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: var(--accent); color: white; border-color: transparent; }
+.key-primary:hover { background: var(--accent-hover); }
+.key-dialog { width: min(560px, calc(100vw - 24px)); overflow-wrap: anywhere; }
+.key-dialog .key-header { margin-bottom: 14px; }
+.key-dialog[open] { display: flex; flex-direction: column; }
+.key-dialog > form { display: flex; flex-direction: column; min-height: 0; }
+.key-dialog .key-draft-scroll { overflow-y: auto; padding: 4px; margin: -4px; }
+.key-dialog .key-fields { flex: 0 0 auto; }
+.key-dialog .key-header h2:focus { outline: none; }
+.key-dialog fieldset { margin: 0; min-width: 0; border: 0; padding: 0; }
+.key-dialog .key-fields, .key-fields > label:not(.key-check), .key-custom { display: grid; gap: 8px; }
+.key-dialog .key-fields { gap: 14px; }
+.key-dialog label, .key-dialog legend { font-size: 14px; }
+.key-dialog legend { padding: 0; margin-bottom: 6px; font-weight: 650; }
+.key-dialog input:disabled { background: var(--page); opacity: .6; }
+.key-dialog input:is([type=checkbox],[type=radio]) { flex: none; width: 16px; height: 16px; min-height: 0; padding: 0; margin: 0; accent-color: var(--label); }
+.key-custom { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.key-custom small { grid-column: 1 / -1; }
+.key-custom .key-check { min-height: 28px; }
+.key-check, .key-profile { display: flex; align-items: center; gap: 9px; cursor: pointer; }
+.key-profiles { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.key-profile { border: 1px solid var(--border); border-radius: 8px; padding: 10px; align-items: baseline; }
+.key-profile[data-selected="true"] { background: var(--tag); border-color: var(--label); }
+.key-profile strong, .key-profile small { display: block; }
+.key-profile small { line-height: 1.4; }
+.key-warning { margin: 6px 0; color: var(--error); font-size: 13px; }
+.key-buttons { justify-content: flex-end; margin-top: 20px; }
+.key-dialog .key-summary, .key-secret { background: var(--page); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; }
+.key-secret { display: block; overflow-wrap: anywhere; user-select: all; }
+.key-permissions { font-size: 14px; margin: 8px 0; padding-left: 20px; }
+.api-keys-page [role=alert] { color: var(--error); }
+@media (max-width: 650px) {
+ .key-row { grid-template-columns: minmax(0,1fr) auto auto; gap: 8px 10px; padding: 12px; }
+ .key-name { grid-area: 1 / 1; }
+ .key-status { grid-area: 1 / 2; }
+ .key-actions { grid-area: 1 / 3; }
+ .key-date { grid-row: 2; font-size: 12px; }
+ .key-date:nth-of-type(3) { grid-column: 2 / 4; }
+ .key-dialog { padding: 16px; }
+ .key-profiles, .key-custom { grid-template-columns: 1fr; }
+ .key-profile { align-items: center; padding: 8px 10px; }
+ .key-buttons { margin-top: 14px; }
 }
-.api-keys-page form > .button { justify-self: start; }
-.api-keys-page .api-key-no-expiration {
-  display: flex;
-  align-items: center;
-  gap: .65rem;
-}
-.api-keys-page input[type="checkbox"] {
-  width: 1.15rem;
-  height: 1.15rem;
-  min-height: 0;
-  margin: 0;
-}
-.api-keys-page code,
-.api-keys-page .tag-catalog-row p { overflow-wrap: anywhere; }
-.api-keys-page .notice { margin-block: 1rem; }
-.api-keys-page .notice .button { margin: .75rem .5rem 0 0; }
-
 /* La commande destructive reste séparée des métadonnées et lisible dans les deux thèmes. */
 .video-deletion { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 .video-delete-dialog { max-width: min(36rem, calc(100vw - 2rem)); }

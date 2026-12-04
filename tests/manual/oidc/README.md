@@ -103,7 +103,7 @@ Références : [TLS natif Authelia](https://www.authelia.com/configuration/misce
 
 ## Confirmation d’une clé MCP d’écriture
 
-Depuis une session OIDC déjà ouverte, sélectionner « Enrichir la bibliothèque » dans les
+Depuis une session OIDC déjà ouverte, sélectionner « Enrichissement » dans les
 paramètres des clés API, puis confirmer l’identité. Authelia doit redemander une authentification
 active. Après son retour, le navigateur affiche la confirmation ; la session et le formulaire
 d’origine permettent d’émettre la clé une seule fois. Vérifier que la clé donne accès à la création

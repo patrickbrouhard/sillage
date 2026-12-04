@@ -14,7 +14,7 @@ Les tests automatisés constituent une validation séparée.
 ## Recette d’enrichissement avec un agent
 
 Utiliser une bibliothèque de recette, une vidéo YouTube disposant de sous-titres automatiques
-originaux et une clé « Enrichir la bibliothèque ». La [recette Authelia](../manual/oidc/README.md)
+originaux et une clé « Enrichissement ». La [recette Authelia](../manual/oidc/README.md)
 permet d’exercer aussi la confirmation de cette clé. Configurer le Bearer dans l’environnement
 du client selon [Clés API](../../docs/api-keys.md).
 
