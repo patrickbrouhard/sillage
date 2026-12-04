@@ -2,8 +2,10 @@ package transcript
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/patrickbrouhard/sillage/internal/logging"
@@ -47,6 +49,7 @@ type Snapshots interface {
 
 // Service orchestre acquisition et lecture locale via des ports spécialisés.
 type Service struct {
+	acquiring  sync.Map // Source réservée pour toute acquisition, quelle que soit l'interface.
 	activity   *video.Activity
 	videos     VideoReader
 	repository Repository
@@ -77,16 +80,43 @@ func NewService(
 
 // Fetch acquiert puis publie une transcription ; un échec préserve la précédente.
 func (s *Service) Fetch(ctx context.Context, videoID video.VideoID, sourceID video.VideoSourceID) (Result, error) {
+	result, _, err := s.acquire(ctx, videoID, sourceID, false)
+	return result, err
+}
+
+// Ensure réutilise le snapshot lisible ou l'acquiert en cas d'absence. Le booléen indique une acquisition.
+func (s *Service) Ensure(ctx context.Context, videoID video.VideoID, sourceID video.VideoSourceID) (Result, bool, error) {
+	return s.acquire(ctx, videoID, sourceID, true)
+}
+
+// acquire réserve la source avant de vérifier le snapshot pour éviter deux acquisitions concurrentes.
+func (s *Service) acquire(ctx context.Context, videoID video.VideoID, sourceID video.VideoSourceID, reuse bool) (Result, bool, error) {
 	release, err := s.activity.Use(videoID)
 	if err != nil {
-		return Result{}, err
+		return Result{}, false, err
 	}
 	defer release()
 
 	source, err := s.source(ctx, videoID, sourceID)
 	if err != nil {
-		return Result{}, err
+		return Result{}, false, err
 	}
+	if _, busy := s.acquiring.LoadOrStore(sourceID, struct{}{}); busy {
+		return Result{}, false, ErrAcquisitionBusy
+	}
+	defer s.acquiring.Delete(sourceID)
+	if reuse {
+		result, err := s.read(ctx, sourceID)
+		if !errors.Is(err, ErrNotFound) {
+			return result, false, err
+		}
+	}
+	result, err := s.fetch(ctx, videoID, sourceID, source)
+	return result, err == nil, err
+}
+
+// fetch publie le snapshot pendant que la source est réservée.
+func (s *Service) fetch(ctx context.Context, videoID video.VideoID, sourceID video.VideoSourceID, source video.VideoSource) (Result, error) {
 	if source.Provider != "youtube" {
 		return Result{}, ErrNotAvailable
 	}
@@ -134,6 +164,11 @@ func (s *Service) Get(ctx context.Context, videoID video.VideoID, sourceID video
 	if _, err := s.source(ctx, videoID, sourceID); err != nil {
 		return Result{}, err
 	}
+	return s.read(ctx, sourceID)
+}
+
+// read charge le snapshot après vérification de son appartenance à la vidéo.
+func (s *Service) read(ctx context.Context, sourceID video.VideoSourceID) (Result, error) {
 	saved, err := s.repository.Latest(ctx, sourceID)
 	if err != nil {
 		return Result{}, err

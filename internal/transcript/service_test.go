@@ -61,9 +61,13 @@ func TestAcquisitionLifecycle(t *testing.T) {
 	snapshots := filesystem.NewTranscripts(filepath.Join(root, "snapshots"), ytdlp.ParseJSON3)
 	current := acquisition(t, "first")
 	var failure error
+	var whileFetching func()
 	calls := 0
 	provider := providerFunc(func(context.Context, video.VideoSource) (transcript.Acquisition, error) {
 		calls++
+		if whileFetching != nil {
+			whileFetching()
+		}
 		return current, failure
 	})
 	service := transcript.NewService(videos, repo, provider, snapshots)
@@ -87,12 +91,29 @@ func TestAcquisitionLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	failure = nil
-	first, err := service.Fetch(ctx, v.ID, source)
-	if err != nil {
+	// Pendant un Ensure, le rafraîchissement REST doit refuser immédiatement le même travail.
+	whileFetching = func() {
+		if _, err := service.Fetch(ctx, v.ID, source); !errors.Is(err, transcript.ErrAcquisitionBusy) {
+			t.Fatalf("concurrent Fetch: %v", err)
+		}
+	}
+	first, fetched, err := service.Ensure(ctx, v.ID, source)
+	if err != nil || !fetched {
 		t.Fatal(err)
+	}
+	local, fetched, err := service.Ensure(ctx, v.ID, source)
+	if err != nil || fetched || !reflect.DeepEqual(local, first) {
+		t.Fatal(local, fetched, err)
+	}
+	// Réciproquement, l'acquisition REST garde la réservation jusqu'à la publication.
+	whileFetching = func() {
+		if _, _, err := service.Ensure(ctx, v.ID, source); !errors.Is(err, transcript.ErrAcquisitionBusy) {
+			t.Fatalf("concurrent Ensure: %v", err)
+		}
 	}
 	current = acquisition(t, "second")
 	second, err := service.Fetch(ctx, v.ID, source)
+	whileFetching = nil
 	if err != nil || first.Transcript.ID != second.Transcript.ID || first.Transcript.LocalPath == second.Transcript.LocalPath {
 		t.Fatalf("%#v %v", second, err)
 	}
