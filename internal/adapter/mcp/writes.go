@@ -1,0 +1,156 @@
+package mcp
+
+import (
+	"context"
+	"github.com/google/jsonschema-go/jsonschema"
+	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/patrickbrouhard/sillage/internal/auth"
+	"github.com/patrickbrouhard/sillage/internal/note"
+	"github.com/patrickbrouhard/sillage/internal/transcript"
+	"github.com/patrickbrouhard/sillage/internal/video"
+	"strconv"
+)
+
+// Writers réunit uniquement les mutations explicitement exposées aux intégrations.
+type Writers struct {
+	Videos interface {
+		AddVideo(context.Context, string) (video.AddVideoResult, error)
+	}
+	Transcripts interface {
+		Ensure(context.Context, video.VideoID, video.VideoSourceID) (transcript.Result, bool, error)
+	}
+	Tags interface {
+		Add(context.Context, video.VideoID, []string) ([]video.Tag, error)
+	}
+	Notes interface {
+		Save(context.Context, video.VideoID, string, int64) (note.SaveResult, error)
+	}
+}
+
+type importArgs struct {
+	URL string `json:"url"`
+}
+type importReceipt struct {
+	VideoID  video.VideoID       `json:"video_id"`
+	SourceID video.VideoSourceID `json:"source_id"`
+	Created  bool                `json:"created"`
+}
+type sourceArgs struct {
+	VideoID  video.VideoID       `json:"video_id"`
+	SourceID video.VideoSourceID `json:"source_id"`
+}
+type acquisitionReceipt struct {
+	VideoID       video.VideoID       `json:"video_id"`
+	SourceID      video.VideoSourceID `json:"source_id"`
+	TranscriptID  int64               `json:"transcript_id"`
+	Language      string              `json:"language"`
+	Provenance    string              `json:"provenance"`
+	LastFetchedAt string              `json:"last_fetched_at"`
+	Status        string              `json:"status"`
+}
+type tagArgs struct {
+	VideoID video.VideoID `json:"video_id"`
+	Names   []string      `json:"names"`
+}
+type tagReceipt struct {
+	VideoID video.VideoID `json:"video_id"`
+	Tags    []tagDTO      `json:"tags"`
+}
+type noteArgs struct {
+	VideoID  video.VideoID `json:"video_id"`
+	Content  string        `json:"content_md"`
+	Revision int64         `json:"expected_revision"`
+}
+type noteReceipt struct {
+	VideoID   video.VideoID `json:"video_id"`
+	Revision  int64         `json:"revision"`
+	Created   bool          `json:"created"`
+	UpdatedAt string        `json:"updated_at"`
+}
+
+const createNote = "mcp:note:create"
+const replaceNote = "mcp:note:replace"
+const noteBudget = 1 << 20
+
+// noteJSONBytes compte les octets du JSON compact produit par JSON.stringify dans l'éditeur.
+func noteJSONBytes(content string, revision int64) int {
+	size := len(`{"content_md":"","expected_revision":}`) + len(strconv.FormatInt(revision, 10)) + len(content)
+	for i := 0; i < len(content); i++ {
+		switch content[i] {
+		case '"', '\\', '\b', '\f', '\r', '\n', '\t':
+			size++
+		default:
+			if content[i] < 32 {
+				size += 5
+			}
+		}
+	}
+	return size
+}
+
+// addWrites construit le catalogue propre aux droits vérifiés sur la requête.
+func (h *Handler) addWrites(server *sdk.Server, w Writers, key auth.APIKey) {
+	if key.Allows("mcp:video:add") {
+		register(server, h, "add_video", "Import metadata for one YouTube URL. Returns the matching Sillage source even for an existing video.", positiveIDs, func(ctx context.Context, in importArgs) (importReceipt, error) {
+			r, err := w.Videos.AddVideo(ctx, in.URL)
+			return importReceipt{r.Video.ID, r.SourceID, r.Created}, err
+		})
+	}
+	if key.Allows("mcp:transcript:ensure") {
+		register(server, h, "ensure_transcript", "Reuse readable local captions or acquire the original automatic track. Read the text with get_transcript.", positiveIDs, func(ctx context.Context, in sourceArgs) (acquisitionReceipt, error) {
+			r, fetched, err := w.Transcripts.Ensure(ctx, in.VideoID, in.SourceID)
+			t := r.Transcript
+			status := "already_available"
+			if fetched {
+				status = "fetched"
+			}
+			return acquisitionReceipt{in.VideoID, in.SourceID, int64(t.ID), t.Language, t.Provenance, utc(t.LastFetchedAt), status}, err
+		})
+	}
+	if key.Allows("mcp:tags:add") {
+		register(server, h, "add_tags", "Add direct tags atomically. Supply names such as tech and python without hashtag formatting.", func(s *jsonschema.Schema) {
+			positiveIDs(s)
+			s.Properties["names"].MinItems = ptr(1)
+			s.Properties["names"].MaxItems = ptr(32)
+		}, func(ctx context.Context, in tagArgs) (tagReceipt, error) {
+			names, err := video.NormalizeTagNames(in.Names)
+			if err != nil {
+				return tagReceipt{}, err
+			}
+			tags, err := w.Tags.Add(ctx, in.VideoID, in.Names)
+			if err != nil {
+				return tagReceipt{}, err
+			}
+			byKey := make(map[string]tagDTO, len(tags))
+			for _, t := range tags {
+				n, _ := video.NormalizeTagName(t.Name)
+				byKey[n.Key] = tagDTO{t.ID, t.Name}
+			}
+			result := tagReceipt{VideoID: in.VideoID}
+			for _, n := range names {
+				result.Tags = append(result.Tags, byKey[n.Key])
+			}
+			return result, nil
+		})
+	}
+	if key.Allows(createNote) || key.Allows(replaceNote) {
+		register(server, h, "save_note", "Save complete Markdown. Revision 0 creates only an absent note. For replacements reread on conflict or uncertain outcome.", func(s *jsonschema.Schema) {
+			positiveIDs(s)
+			r := s.Properties["expected_revision"]
+			r.Minimum = ptr(0.0)
+			if !key.Allows(replaceNote) {
+				r.Maximum = ptr(0.0)
+			}
+			if !key.Allows(createNote) {
+				r.Minimum = ptr(1.0)
+			}
+			s.Properties["content_md"].Description = "Raw Markdown. From get_transcript timed copy exact IDs and start_ms. Link: [1:23](sillage://videos/42/sources/73?start_ms=83450). Exact quote: > [!quote:tr](sillage://videos/42/sources/73?start_ms=83450) Title\n> Exact words."
+		}, func(ctx context.Context, in noteArgs) (noteReceipt, error) {
+			if in.Revision == 0 && !key.Allows(createNote) || in.Revision > 0 && !key.Allows(replaceNote) || noteJSONBytes(in.Content, in.Revision) > noteBudget {
+				return noteReceipt{}, video.ErrInvalidInput
+			}
+			r, err := w.Notes.Save(ctx, in.VideoID, in.Content, in.Revision)
+			return noteReceipt{in.VideoID, r.Note.Revision, r.Created, utc(r.Note.UpdatedAt)}, err
+		})
+	}
+}

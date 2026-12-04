@@ -278,6 +278,7 @@ func run(ctx context.Context, cfg config) (result error) {
 		return fmt.Errorf("initialize captures: %w", err)
 	}
 	defer captures.Close()
+	tags := video.NewTagService(sqlite.NewTagRepository(db))
 	notes := note.NewService(sqlite.NewNoteRepository(db))
 	searches := search.NewService(sqlite.NewSearchRepository(db))
 	var handler http.Handler = api.NewRouter(
@@ -285,7 +286,7 @@ func run(ctx context.Context, cfg config) (result error) {
 		video.NewPublisherService(sqlite.NewPublisherRepository(db), provider),
 		video.NewPersonService(sqlite.NewPersonRepository(db)),
 		notes,
-		video.NewTagService(sqlite.NewTagRepository(db)),
+		tags,
 		transcripts,
 		service,
 		cfg.postTimeout,
@@ -296,7 +297,7 @@ func run(ctx context.Context, cfg config) (result error) {
 	handler = api.WithPlayback(handler, playback.NewService(sqlite.NewPlaybackRepository(db)))
 	var transport http.Handler
 	if cfg.mcpEnabled {
-		mcp, err := mcpa.New(ctx, mcpa.Readers{Search: searches, Videos: service, Transcripts: transcripts, Notes: notes}, []string{publicURL})
+		mcp, err := mcpa.New(ctx, mcpa.Readers{Search: searches, Videos: service, Transcripts: transcripts, Notes: notes}, []string{publicURL}, mcpa.Writers{Videos: service, Transcripts: transcripts, Tags: tags, Notes: notes})
 		if err != nil {
 			return err
 		}

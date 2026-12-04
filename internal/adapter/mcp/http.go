@@ -5,7 +5,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"github.com/patrickbrouhard/sillage/internal/auth"
 	"io"
 	"log/slog"
 	"net"
@@ -87,7 +89,7 @@ func localAuthority(authority string) (string, error) {
 
 // New assemble quatre outils locaux sur le transport stateless officiel.
 // Les logs SDK sont désactivés : ils peuvent contenir des erreurs ou en-têtes arbitraires.
-func New(ctx context.Context, readers Readers, authorities []string) (*Handler, error) {
+func New(ctx context.Context, readers Readers, authorities []string, writers ...Writers) (*Handler, error) {
 	if err := ValidateAuthorities(authorities); err != nil {
 		return nil, err
 	}
@@ -113,20 +115,38 @@ func New(ctx context.Context, readers Readers, authorities []string) (*Handler, 
 		}
 	}
 	quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
-	server := sdk.NewServer(serverImplementation, &sdk.ServerOptions{
-		Logger:                    quiet,
-		SupportedProtocolVersions: supportedProtocolVersions,
-		Capabilities:              &sdk.ServerCapabilities{Tools: &sdk.ToolCapabilities{}},
-		SetCacheable: func(_ context.Context, _ sdk.Request, cache *sdk.Cacheable) {
-			cache.TTLMs, cache.CacheScope = 0, "private"
-		},
-	})
-	h.addTools(server, readers)
-	server.AddReceivingMiddleware(h.toolResults)
-	h.transport = sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, &sdk.StreamableHTTPOptions{
+	buildServer := func(key auth.APIKey) *sdk.Server {
+		server := sdk.NewServer(serverImplementation, &sdk.ServerOptions{
+			Logger:                    quiet,
+			SupportedProtocolVersions: supportedProtocolVersions,
+			Capabilities:              &sdk.ServerCapabilities{Tools: &sdk.ToolCapabilities{}},
+			SetCacheable: func(_ context.Context, _ sdk.Request, cache *sdk.Cacheable) {
+				cache.TTLMs, cache.CacheScope = 0, "private"
+			},
+		})
+		h.addTools(server, readers)
+		if len(writers) > 0 {
+			h.addWrites(server, writers[0], key)
+		}
+		server.AddReceivingMiddleware(h.toolResults)
+		return server
+	}
+	readServer := buildServer(auth.APIKey{})
+	var catalogs sync.Map
+	h.transport = sdk.NewStreamableHTTPHandler(func(r *http.Request) *sdk.Server {
+		key := auth.RequestKey(r.Context())
+		if key.WritePermissions == "" {
+			return readServer
+		}
+		if cached, ok := catalogs.Load(key.WritePermissions); ok {
+			return cached.(*sdk.Server)
+		}
+		server, _ := catalogs.LoadOrStore(key.WritePermissions, buildServer(key))
+		return server.(*sdk.Server)
+	}, &sdk.StreamableHTTPOptions{
 		Stateless:                    true,
 		JSONResponse:                 true,
-		MaxRequestBodyBytes:          MaxRequestBytes,
+		MaxRequestBodyBytes:          MaxRequestBytes + noteBudget,
 		PropagateRequestCancellation: true,
 		Logger:                       quiet,
 	})
@@ -191,7 +211,37 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// des versions. Refuser uniquement les tableaux ferme ce chemin sans analyser ni
 	// reconstruire JSON-RPC ; les objets initialize sans en-tête restent inchangés.
 	if r.Method == http.MethodPost && r.Body != nil {
-		limited := http.MaxBytesReader(w, r.Body, MaxRequestBytes)
+		limit := MaxRequestBytes
+		key := auth.RequestKey(ctx)
+		if key.Allows(createNote) || key.Allows(replaceNote) {
+			limit += noteBudget
+		}
+		limited := http.MaxBytesReader(w, r.Body, int64(limit))
+		if limit > MaxRequestBytes {
+			// Les anciens clients ne déclarent pas le nom dans les en-têtes. Contrôler le corps effectivement reçu.
+			data, err := io.ReadAll(limited)
+			if err != nil {
+				var large *http.MaxBytesError
+				if errors.As(err, &large) {
+					http.Error(w, "request body too large", 413)
+				} else {
+					http.Error(w, "invalid request", 400)
+				}
+				return
+			}
+			if len(data) > MaxRequestBytes {
+				var call struct {
+					Method string
+					ID     json.RawMessage
+					Params struct{ Name string }
+				}
+				if json.Unmarshal(data, &call) != nil || call.Method != "tools/call" || call.Params.Name != "save_note" || len(call.ID) > MaxRequestBytes {
+					http.Error(w, "request body too large", 413)
+					return
+				}
+			}
+			limited = io.NopCloser(bytes.NewReader(data))
+		}
 		reader := bufio.NewReader(limited)
 		for {
 			prefix, err := reader.Peek(1)

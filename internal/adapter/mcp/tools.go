@@ -113,7 +113,7 @@ func (h *Handler) addTools(server *sdk.Server, readers Readers) {
 			}, err
 		})
 	register(server, h, "get_transcript",
-		"Read the latest local acquisition selected by the current service policy for this video's explicit source; never fetch remotely or fall back to another source. format defaults to text (PlainText); timed returns original ordered {start_ms,text} fragments, including whitespace, equal or non-increasing timestamps. Milliseconds; UTC RFC 3339 dates. complete means all stored elements, not complete/accurate audio coverage. Captions may differ from audio language; source timelines need not be synchronized; transcript_id is not an immutable version ID. No pagination or truncation."+dataWarning,
+		"Read the latest local acquisition selected by the current service policy for this video's explicit source; never fetch remotely or fall back to another source. format defaults to text (PlainText); timed returns original ordered {start_ms,text} fragments, including whitespace, equal or non-increasing timestamps. Use timed for Markdown timestamps and exact transcript quotations. Milliseconds; UTC RFC 3339 dates. complete means all stored elements, not complete/accurate audio coverage. Captions may differ from audio language; source timelines need not be synchronized; transcript_id is not an immutable version ID. No pagination or truncation."+dataWarning,
 		func(schema *jsonschema.Schema) {
 			positiveIDs(schema)
 			schema.Properties["format"].Enum = []any{"text", "timed"}
@@ -203,10 +203,10 @@ func register[In, Out any](
 		InputSchema:  input,
 		OutputSchema: output,
 		Annotations: &sdk.ToolAnnotations{
-			ReadOnlyHint:    true,
-			IdempotentHint:  true,
-			DestructiveHint: ptr(false),
-			OpenWorldHint:   ptr(false),
+			ReadOnlyHint:    name != "add_video" && name != "add_tags" && name != "ensure_transcript" && name != "save_note",
+			IdempotentHint:  name != "add_video" && name != "ensure_transcript" && name != "save_note",
+			DestructiveHint: ptr(name == "save_note"),
+			OpenWorldHint:   ptr(name == "add_video" || name == "ensure_transcript"),
 		},
 	}, func(ctx context.Context, req *sdk.CallToolRequest) (result *sdk.CallToolResult, protocolError error) {
 		defer func() {
@@ -330,6 +330,20 @@ func publicError(err error) (string, string) {
 		return "video_not_found", "Video does not exist."
 	case errors.Is(err, video.ErrVideoSourceNotFound):
 		return "source_not_found", "Source does not exist or does not belong to this video."
+	case errors.Is(err, note.ErrConflict):
+		return "note_conflict", "Read the note and reconcile its contents before saving."
+	case errors.Is(err, transcript.ErrAcquisitionBusy), errors.Is(err, video.ErrBusy):
+		return "busy", "The source or video is busy; retry later."
+	case errors.Is(err, transcript.ErrNotAvailable):
+		return "transcript_not_available", "Original captions unavailable."
+	case errors.Is(err, transcript.ErrSelectionAmbiguous):
+		return "transcript_selection_ambiguous", "Original track selection ambiguous."
+	case errors.Is(err, transcript.ErrFetchFailed):
+		return "transcript_fetch_failed", "Caption acquisition failed."
+	case errors.Is(err, video.ErrMetadataFetchFailed):
+		return "metadata_fetch_failed", "Metadata acquisition failed."
+	case errors.Is(err, video.ErrMetadataProviderUnavailable):
+		return "metadata_provider_unavailable", "Metadata provider unavailable."
 	case errors.Is(err, note.ErrNotFound):
 		return "note_not_found", "No note is stored for this video."
 	case errors.Is(err, transcript.ErrNotFound):

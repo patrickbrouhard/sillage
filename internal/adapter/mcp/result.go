@@ -96,7 +96,7 @@ func resultCode(result *sdk.CallToolResult) string {
 		return "internal_error"
 	}
 	switch envelope.Error.Code {
-	case "invalid_arguments", "video_not_found", "source_not_found", "note_not_found",
+	case "metadata_fetch_failed", "metadata_provider_unavailable", "transcript_not_available", "transcript_selection_ambiguous", "transcript_fetch_failed", "note_conflict", "invalid_arguments", "video_not_found", "source_not_found", "note_not_found",
 		"transcript_not_found", "transcript_read_failed", "response_too_large",
 		"deadline_exceeded", "canceled", "busy", "internal_error":
 		return envelope.Error.Code
@@ -107,7 +107,7 @@ func resultCode(result *sdk.CallToolResult) string {
 
 func knownTool(name string) bool {
 	switch name {
-	case "search_videos", "get_video", "get_transcript", "get_note":
+	case "add_video", "add_tags", "ensure_transcript", "save_note", "search_videos", "get_video", "get_transcript", "get_note":
 		return true
 	}
 	return false
