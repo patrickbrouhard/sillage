@@ -6,6 +6,7 @@ import (
 	"github.com/patrickbrouhard/sillage/internal/adapter/sqlite"
 	"github.com/patrickbrouhard/sillage/internal/auth"
 	api "github.com/patrickbrouhard/sillage/internal/http"
+	"github.com/patrickbrouhard/sillage/internal/video"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -43,7 +44,7 @@ func TestAuthenticatedSDKClientAndRevocation(t *testing.T) {
 	}
 	server := httptest.NewUnstartedServer(nil)
 	origin := "http://" + server.Listener.Addr().String()
-	mcp, err := New(ctx, library.readers, []string{origin})
+	mcp, err := New(ctx, library.readers, []string{origin}, Writers{Notes: library.notes, Tags: video.NewTagService(sqlite.NewTagRepository(library.db))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,6 +65,54 @@ func TestAuthenticatedSDKClientAndRevocation(t *testing.T) {
 	result, err := session.CallTool(ctx, &sdk.CallToolParams{Name: "search_videos", Arguments: map[string]any{"query": ""}})
 	if err != nil || result.IsError {
 		t.Fatal("authenticated read", err)
+	}
+	if result, err := session.CallTool(ctx, &sdk.CallToolParams{Name: "save_note", Arguments: map[string]any{"video_id": 1, "content_md": "x", "expected_revision": 0}}); err == nil && !result.IsError {
+		t.Fatal("read key obtained write access")
+	}
+	// Deux clés qui partagent le même endpoint doivent conserver des catalogues et contrôles distincts.
+	v := library.create(t, time.Now(), video.VideoSource{Provider: "local", Title: "Test"})
+	for _, scope := range []string{"mcp:note:create", "mcp:note:replace", "mcp:tags:add", "mcp:video:add", "mcp:transcript:ensure"} {
+		k, credential, err := keys.CreateScoped(ctx, auth.Digest(token), "agent", nil, scope)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := connectEndpoint(t, &http.Client{Transport: bearerTransport{base: server.Client().Transport, secret: credential}}, server.URL+"/mcp", "2026-07-28")
+		catalog, err := c.ListTools(ctx, &sdk.ListToolsParams{})
+		if err != nil || len(catalog.Tools) != 5 {
+			t.Fatal(scope, catalog, err)
+		}
+		if scope == createNote || scope == replaceNote {
+			revision := int64(0)
+			if scope == replaceNote {
+				revision = 1
+			}
+			result, err := c.CallTool(ctx, &sdk.CallToolParams{Name: "save_note", Arguments: noteArgs{v.ID, scope, revision}})
+			if err != nil || result.IsError {
+				t.Fatal(scope, result, err)
+			}
+			if scope == replaceNote {
+				// Une sauvegarde de l'éditeur fait échouer la révision précédemment lue.
+				if _, err := library.notes.Save(ctx, v.ID, "édition Web", 2); err != nil {
+					t.Fatal(err)
+				}
+				stale, err := c.CallTool(ctx, &sdk.CallToolParams{Name: "save_note", Arguments: noteArgs{v.ID, "agent", 2}})
+				if err != nil {
+					t.Fatal(err)
+				}
+				assertCode(t, stale, "note_conflict")
+			}
+		} else {
+			result, err := c.CallTool(ctx, &sdk.CallToolParams{Name: "save_note", Arguments: noteArgs{v.ID, "interdit", 3}})
+			if err == nil && !result.IsError {
+				t.Fatal("unexpected access", scope)
+			}
+		}
+		if err := keys.Revoke(ctx, k.ID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.ListTools(ctx, &sdk.ListToolsParams{}); err == nil {
+			t.Fatal("revoked writer accepted")
+		}
 	}
 	if err := keys.Revoke(ctx, key.ID); err != nil {
 		t.Fatal(err)

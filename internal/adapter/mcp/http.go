@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/patrickbrouhard/sillage/internal/auth"
 	"io"
 	"log/slog"
 	"net"
@@ -19,7 +18,9 @@ import (
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/patrickbrouhard/sillage/internal/auth"
 	"github.com/patrickbrouhard/sillage/internal/http/requestlog"
+	"golang.org/x/time/rate"
 )
 
 // Ces plafonds expérimentaux restent locaux à l'adapter, sans configuration supplémentaire.
@@ -44,19 +45,21 @@ type requestContextKey struct{}
 
 // Handler possède les lectures MCP et attend leur fin avant la fermeture du stockage.
 type Handler struct {
-	ctx           context.Context
-	cancel        context.CancelFunc
-	transport     http.Handler
-	authorities   map[string]bool
-	origins       map[string]bool
-	protection    *http.CrossOriginProtection
-	calls         chan struct{}
-	requests      chan struct{}
-	timeout       time.Duration
-	responseBytes int
-	mu            sync.Mutex
-	closed        bool
-	active        sync.WaitGroup
+	ctx             context.Context
+	cancel          context.CancelFunc
+	transport       http.Handler
+	authorities     map[string]bool
+	origins         map[string]bool
+	protection      *http.CrossOriginProtection
+	acquisitions    chan struct{}
+	acquisitionRate *rate.Limiter
+	calls           chan struct{}
+	requests        chan struct{}
+	timeout         time.Duration
+	responseBytes   int
+	mu              sync.Mutex
+	closed          bool
+	active          sync.WaitGroup
 }
 
 // ValidateAuthorities valide des autorités locales explicites, sans wildcard ni URL.
@@ -87,7 +90,7 @@ func localAuthority(authority string) (string, error) {
 	return net.JoinHostPort(host, port), nil
 }
 
-// New assemble quatre outils locaux sur le transport stateless officiel.
+// New assemble les lectures et les mutations autorisées sur le transport stateless officiel.
 // Les logs SDK sont désactivés : ils peuvent contenir des erreurs ou en-têtes arbitraires.
 func New(ctx context.Context, readers Readers, authorities []string, writers ...Writers) (*Handler, error) {
 	if err := ValidateAuthorities(authorities); err != nil {
@@ -95,15 +98,17 @@ func New(ctx context.Context, readers Readers, authorities []string, writers ...
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	h := &Handler{
-		ctx:           ctx,
-		cancel:        cancel,
-		authorities:   make(map[string]bool),
-		origins:       make(map[string]bool),
-		protection:    http.NewCrossOriginProtection(),
-		calls:         make(chan struct{}, MaxConcurrentReads),
-		requests:      make(chan struct{}, MaxConcurrentReads),
-		timeout:       OperationTimeout,
-		responseBytes: MaxResultBytes,
+		ctx:             ctx,
+		cancel:          cancel,
+		authorities:     make(map[string]bool),
+		origins:         make(map[string]bool),
+		protection:      http.NewCrossOriginProtection(),
+		acquisitions:    make(chan struct{}, 2),
+		acquisitionRate: rate.NewLimiter(rate.Limit(1), 8),
+		calls:           make(chan struct{}, MaxConcurrentReads),
+		requests:        make(chan struct{}, MaxConcurrentReads),
+		timeout:         OperationTimeout,
+		responseBytes:   MaxResultBytes,
 	}
 	for _, authority := range authorities {
 		normalized, origin, _ := configuredOrigin(authority)
@@ -198,7 +203,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// Cette valeur traverse le détachement de contexte du transport historique.
 	// Elle protège aussi l'arrêt et la déconnexion sans protocole de session maison.
-	ctx, cancel := context.WithTimeout(r.Context(), requestReadTimeout+h.timeout+5*time.Second)
+	processing := h.timeout
+	key := auth.RequestKey(r.Context())
+	if key.Allows("mcp:video:add") || key.Allows("mcp:transcript:ensure") {
+		processing = operationBudget(processing, "ensure_transcript")
+	}
+	httpBudget := requestReadTimeout + processing + 5*time.Second
+	ctx, cancel := context.WithTimeout(r.Context(), httpBudget)
 	defer cancel()
 	stop := context.AfterFunc(h.ctx, cancel)
 	defer stop()
@@ -206,7 +217,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Le délai d'envoi est distinct du temps de lecture et évite un client bloqué indéfiniment.
 	controller := http.NewResponseController(w)
 	_ = controller.SetReadDeadline(time.Now().Add(requestReadTimeout))
-	_ = controller.SetWriteDeadline(time.Now().Add(requestReadTimeout + h.timeout + 5*time.Second))
+	_ = controller.SetWriteDeadline(time.Now().Add(httpBudget))
 	// Le SDK choisit encore 2025-03-26 si l'en-tête manque, même après restriction
 	// des versions. Refuser uniquement les tableaux ferme ce chemin sans analyser ni
 	// reconstruire JSON-RPC ; les objets initialize sans en-tête restent inchangés.

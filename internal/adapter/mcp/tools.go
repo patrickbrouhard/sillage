@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/patrickbrouhard/sillage/internal/jsontext"
 	"github.com/patrickbrouhard/sillage/internal/note"
 	"github.com/patrickbrouhard/sillage/internal/search"
 	"github.com/patrickbrouhard/sillage/internal/transcript"
@@ -175,7 +176,8 @@ func register[In, Out any](
 ) {
 	// La permission mcp:read est limitée au catalogue explicite des quatre lectures.
 	// Ajouter un outil impose une décision d'autorisation, jamais une extension implicite.
-	if !knownTool(name) {
+	effects, known := effectsByName[name]
+	if !known {
 		panic("tool has no approved MCP permission")
 	}
 	input, err := jsonschema.For[In](nil)
@@ -203,20 +205,20 @@ func register[In, Out any](
 		InputSchema:  input,
 		OutputSchema: output,
 		Annotations: &sdk.ToolAnnotations{
-			ReadOnlyHint:    name != "add_video" && name != "add_tags" && name != "ensure_transcript" && name != "save_note",
-			IdempotentHint:  name != "add_video" && name != "ensure_transcript" && name != "save_note",
-			DestructiveHint: ptr(name == "save_note"),
-			OpenWorldHint:   ptr(name == "add_video" || name == "ensure_transcript"),
+			ReadOnlyHint:    effects.readOnly,
+			IdempotentHint:  effects.idempotent,
+			DestructiveHint: ptr(effects.destructive),
+			OpenWorldHint:   ptr(effects.remote),
 		},
 	}, func(ctx context.Context, req *sdk.CallToolRequest) (result *sdk.CallToolResult, protocolError error) {
 		defer func() {
 			if recover() != nil {
-				result = failure("internal_error", "Local read failed.")
+				result = failure("internal_error", "Tool execution failed.")
 			}
 		}()
 		fail := func(c, message string) (*sdk.CallToolResult, error) { return failure(c, message), nil }
 		var value any
-		if !utf8.Valid(req.Params.Arguments) || json.Unmarshal(req.Params.Arguments, &value) != nil {
+		if !utf8.Valid(req.Params.Arguments) || json.Unmarshal(req.Params.Arguments, &value) != nil || !jsontext.ValidEscapes(req.Params.Arguments) {
 			return fail("invalid_arguments", "Arguments must match the tool input schema.")
 		}
 		if _, ok := value.(map[string]any); !ok {
@@ -241,6 +243,18 @@ func register[In, Out any](
 		if err != nil || json.Unmarshal(data, &in) != nil {
 			return fail("invalid_arguments", "Arguments must match the tool input schema.")
 		}
+		if effects.remote {
+			select {
+			case h.acquisitions <- struct{}{}:
+				defer func() { <-h.acquisitions }()
+			default:
+				return failure("busy", "Acquisitions busy; retry later."), nil
+			}
+			if !h.acquisitionRate.Allow() {
+				return failure("busy", "Acquisition rate exceeded; retry later."), nil
+			}
+		}
+
 		out, err := read(ctx, in)
 		if ctx.Err() != nil {
 			err = ctx.Err()
@@ -258,7 +272,7 @@ func register[In, Out any](
 		}
 		data, err = json.Marshal(out)
 		if err != nil || validateOutput(data, outputResolved) != nil {
-			return fail("internal_error", "Local read failed.")
+			return fail("internal_error", "Tool execution failed.")
 		}
 		result = contentResult(data)
 		if ctx.Err() != nil {
@@ -321,9 +335,9 @@ func tooLarge(limit, size int, lowerBound bool) *sdk.CallToolResult {
 func publicError(err error) (string, string) {
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
-		return "deadline_exceeded", "Local read exceeded its deadline."
+		return "deadline_exceeded", "Tool deadline exceeded. Reconcile any write before retrying."
 	case errors.Is(err, context.Canceled):
-		return "canceled", "Local read was canceled."
+		return "canceled", "Tool canceled. Reconcile any write before retrying."
 	case errors.Is(err, video.ErrInvalidInput), errors.Is(err, search.ErrInvalidInput):
 		return "invalid_arguments", "Arguments must match the tool input schema and service limits."
 	case errors.Is(err, video.ErrVideoNotFound):
@@ -351,6 +365,6 @@ func publicError(err error) (string, string) {
 	case errors.Is(err, transcript.ErrReadFailed):
 		return "transcript_read_failed", "The stored local transcript could not be read. No acquisition was attempted."
 	default:
-		return "internal_error", "Local read failed."
+		return "internal_error", "Tool execution failed."
 	}
 }

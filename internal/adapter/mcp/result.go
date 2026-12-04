@@ -6,6 +6,7 @@ import (
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/patrickbrouhard/sillage/internal/auth"
 	"github.com/patrickbrouhard/sillage/internal/logging"
 )
 
@@ -23,9 +24,13 @@ func (h *Handler) toolResults(next sdk.MethodHandler) sdk.MethodHandler {
 		}
 		started := time.Now()
 		code := "internal_error"
+		var target struct {
+			VideoID  int64 `json:"video_id"`
+			SourceID int64 `json:"source_id"`
+		}
 		defer func() {
 			logging.From(ctx).InfoContext(ctx, "MCP tool completed",
-				"event", "mcp.tool_completed", "tool", req.Params.Name,
+				"video_id", target.VideoID, "source_id", target.SourceID, "key_id", auth.RequestKey(ctx).ID, "event", "mcp.tool_completed", "tool", req.Params.Name,
 				"result_code", code, "elapsed_ms", time.Since(started).Milliseconds())
 		}()
 		select {
@@ -33,9 +38,9 @@ func (h *Handler) toolResults(next sdk.MethodHandler) sdk.MethodHandler {
 			defer func() { <-h.calls }()
 		default:
 			code = "busy"
-			return failure(code, "Four local reads are already running; retry later."), nil
+			return failure(code, "Four tool calls are already running; retry later."), nil
 		}
-		ctx, cancel := context.WithTimeout(ctx, h.timeout)
+		ctx, cancel := context.WithTimeout(ctx, operationBudget(h.timeout, req.Params.Name))
 		defer cancel()
 		stop := context.AfterFunc(h.ctx, cancel)
 		defer stop()
@@ -71,6 +76,11 @@ func (h *Handler) toolResults(next sdk.MethodHandler) sdk.MethodHandler {
 			replaceResult(res, failure(c, message))
 		}
 		code = resultCode(res)
+		if code == "ok" && !effectsByName[req.Params.Name].readOnly {
+			if raw, ok := res.StructuredContent.(json.RawMessage); ok {
+				_ = json.Unmarshal(raw, &target)
+			}
+		}
 		return res, nil
 	}
 }
@@ -105,10 +115,31 @@ func resultCode(result *sdk.CallToolResult) string {
 	}
 }
 
-func knownTool(name string) bool {
-	switch name {
-	case "add_video", "add_tags", "ensure_transcript", "save_note", "search_videos", "get_video", "get_transcript", "get_note":
-		return true
+// toolEffects décrit les effets de chaque opération admise au registre.
+type toolEffects struct {
+	readOnly    bool
+	remote      bool
+	destructive bool
+	idempotent  bool
+}
+
+var effectsByName = map[string]toolEffects{
+	"search_videos":     {readOnly: true, idempotent: true},
+	"get_video":         {readOnly: true, idempotent: true},
+	"get_transcript":    {readOnly: true, idempotent: true},
+	"get_note":          {readOnly: true, idempotent: true},
+	"add_video":         {remote: true},
+	"ensure_transcript": {remote: true},
+	"add_tags":          {idempotent: true},
+	"save_note":         {destructive: true},
+}
+
+func knownTool(name string) bool { _, ok := effectsByName[name]; return ok }
+
+// operationBudget réserve un délai adapté aux deux appels susceptibles de joindre YouTube.
+func operationBudget(local time.Duration, name string) time.Duration {
+	if effectsByName[name].remote {
+		return max(local, time.Minute)
 	}
-	return false
+	return local
 }

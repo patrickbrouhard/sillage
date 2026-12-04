@@ -1,4 +1,4 @@
-// Package mcp adapte les lectures applicatives au protocole MCP sans acquisition distante.
+// Package mcp expose les cas d’usage de consultation et d’enrichissement selon les permissions de la clé.
 package mcp
 
 import (

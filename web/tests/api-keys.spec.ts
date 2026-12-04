@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { parseTemporalReference } from '../src/temporalReference'
+import { parseCalloutHeader } from '../src/calloutHeader'
 import { test, expect } from '@playwright/test'
 
 test('crée et révoque une clé sans exposer à nouveau son secret', async ({ page }) => {
@@ -61,7 +64,7 @@ test('écarte un secret reçu après verrouillage et reste lisible sur mobile', 
  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
  await expect(page.getByRole('heading', { name: 'Reconnectez-vous à Sillage' })).toBeVisible()
  release()
- await expect(page.locator('.api-keys-page form button')).toBeEnabled()
+ await expect(page.getByRole('button', {name:'Créer une clé',exact:true,includeHidden:true})).toBeEnabled()
  await expect(page.locator('code')).toHaveCount(0)
 })
 
@@ -91,7 +94,7 @@ for (const phase of ['visible', 'pending'] as const) {
   // Attendre la publication React avant de libérer la réponse de création.
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
   if (phase === 'pending') release()
-  await expect(page.locator('.api-keys-page form button')).toBeEnabled()
+  await expect(page.getByRole('button', {name:'Créer une clé',exact:true,includeHidden:true})).toBeEnabled()
   await expect(page.locator('code')).toContainText('sil_')
   // Un autre cookie, même sans verrouillage intermédiaire, invalide le secret.
   await page.route('**/api/v1/auth/session', async route => {
@@ -103,3 +106,26 @@ for (const phase of ['visible', 'pending'] as const) {
   await expect(page.locator('code')).toHaveCount(0)
  })
 }
+
+test('confirme le profil enrichissement puis émet une clé limitée à la création des notes', async ({page})=>{
+ await page.goto('/settings/api-keys')
+ await page.getByLabel('Nom de l’intégration').fill('Agent de classement')
+ await page.getByLabel('Sans expiration').check()
+ await page.getByRole('button',{name:'Enrichir la bibliothèque'}).click()
+ await expect(page.getByLabel('Remplacer les notes existantes')).not.toBeChecked()
+ await page.getByLabel('Mot de passe',{exact:true}).fill('sillage test password phrase')
+ await page.getByRole('button',{name:'Confirmer mon identité'}).click()
+ await page.getByRole('button',{name:'Créer une clé'}).click()
+ await expect(page.locator('code')).toContainText('sil_')
+ const row=page.locator('li').filter({hasText:'Agent de classement'})
+ await expect(row).toContainText('mcp:note:create')
+ await expect(row).not.toContainText('mcp:note:replace')
+})
+
+test('les exemples annoncés par save_note sont navigables dans Sillage', ()=>{
+ const help = readFileSync('../internal/adapter/mcp/note_syntax.md','utf8')
+ const uri = help.match(/^\[1:23\]\(([^)]+)\)$/m)?.[1] ?? ''
+ expect(parseTemporalReference(uri)).toEqual({videoID:42,sourceID:73,startMs:83450})
+ const header = help.split('\n').find(line=>line.startsWith('> [!quote:tr]')) ?? ''
+ expect(parseCalloutHeader(header.slice(2))).toEqual({kind:'quote:tr',uri,title:'Title'})
+})

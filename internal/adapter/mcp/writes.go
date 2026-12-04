@@ -2,13 +2,15 @@ package mcp
 
 import (
 	"context"
+	_ "embed"
+	"strconv"
+
 	"github.com/google/jsonschema-go/jsonschema"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/patrickbrouhard/sillage/internal/auth"
 	"github.com/patrickbrouhard/sillage/internal/note"
 	"github.com/patrickbrouhard/sillage/internal/transcript"
 	"github.com/patrickbrouhard/sillage/internal/video"
-	"strconv"
 )
 
 // Writers réunit uniquement les mutations explicitement exposées aux intégrations.
@@ -68,6 +70,11 @@ type noteReceipt struct {
 	UpdatedAt string        `json:"updated_at"`
 }
 
+// noteSyntax est également exercé par le parseur Markdown du frontend.
+//
+//go:embed note_syntax.md
+var noteSyntax string
+
 const createNote = "mcp:note:create"
 const replaceNote = "mcp:note:replace"
 const noteBudget = 1 << 20
@@ -104,7 +111,15 @@ func (h *Handler) addWrites(server *sdk.Server, w Writers, key auth.APIKey) {
 			if fetched {
 				status = "fetched"
 			}
-			return acquisitionReceipt{in.VideoID, in.SourceID, int64(t.ID), t.Language, t.Provenance, utc(t.LastFetchedAt), status}, err
+			return acquisitionReceipt{
+				VideoID:       in.VideoID,
+				SourceID:      in.SourceID,
+				TranscriptID:  int64(t.ID),
+				Language:      t.Language,
+				Provenance:    t.Provenance,
+				LastFetchedAt: utc(t.LastFetchedAt),
+				Status:        status,
+			}, err
 		})
 	}
 	if key.Allows("mcp:tags:add") {
@@ -144,7 +159,7 @@ func (h *Handler) addWrites(server *sdk.Server, w Writers, key auth.APIKey) {
 			if !key.Allows(createNote) {
 				r.Minimum = ptr(1.0)
 			}
-			s.Properties["content_md"].Description = "Raw Markdown. From get_transcript timed copy exact IDs and start_ms. Link: [1:23](sillage://videos/42/sources/73?start_ms=83450). Exact quote: > [!quote:tr](sillage://videos/42/sources/73?start_ms=83450) Title\n> Exact words."
+			s.Properties["content_md"].Description = noteSyntax
 		}, func(ctx context.Context, in noteArgs) (noteReceipt, error) {
 			if in.Revision == 0 && !key.Allows(createNote) || in.Revision > 0 && !key.Allows(replaceNote) || noteJSONBytes(in.Content, in.Revision) > noteBudget {
 				return noteReceipt{}, video.ErrInvalidInput
