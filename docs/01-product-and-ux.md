@@ -34,7 +34,7 @@ structure plus forte (annotations, relations, recherche transversale) peut venir
   pas la création de la vidéo ; le nom du publisher peut être absent et n'identifie jamais une `Person`.
 - Les champs utiles sont normalisés. L'application ne conserve pas un dump brut intégral de `yt-dlp` par défaut.
 
-Les sources locales, autres plateformes et autres points d'entrée (extension, CLI, MCP) demeurent des évolutions distinctes ; voir [Open questions](06-open-questions.md).
+Un agent peut aussi importer cette URL avec `add_video` si le propriétaire lui en a donné le droit. Les sources locales, les autres plateformes, l’extension navigateur et la CLI d’import restent des pistes distinctes.
 
 ### 1.2 Bibliothèque
 
@@ -1067,11 +1067,19 @@ le dernier point enregistré ; une fiche déjà ouverte n'est jamais déplacée 
 
 Les paramètres configurables, historiques, statistiques et synchronisation en direct restent hors périmètre.
 
-## 7. Recherche, IA et pistes non livrées
+## 7. Délégation à un agent et pistes futures
+
+### Accès d’un agent à la bibliothèque
+
+Le propriétaire peut confier à un agent l’import d’une vidéo, l’acquisition et la lecture de sa transcription, l’ajout de tags et la rédaction d’une note. Le profil **Enrichissement** convient pour créer une note de synthèse tout en préservant une note déjà présente. L’agent peut citer un fragment à sa position exacte dans la source choisie. [Contrats et syntaxe Markdown](mcp.md#enrichissement)
+
+Dans **Paramètres · Clés API**, chaque ligne présente le nom de la clé, son niveau d’accès, son statut et ses dates de création et d’expiration. Le menu « ••• » permet de consulter les permissions en clair et de révoquer cette clé. La révocation globale dispose d’une commande distincte sous la liste.
+
+« Nouvelle clé » ouvre une fenêtre avec le nom, l’expiration et le profil **Lecture seule** présélectionné. « Sans expiration » désactive le sélecteur de date et d’heure. **Accès complet** inclut toutes les écritures. **Personnalisé** permet de les choisir séparément. Si la sélection autorise le remplacement d’une note, un avertissement le signale. Pour une clé d’écriture, « Continuer » affiche le récapitulatif et les méthodes de confirmation autorisées par l’instance. Après création, le propriétaire peut copier le secret dans la fenêtre d’affichage unique. [Gestion des clés et réauthentification](api-keys.md)
+
+### Pistes futures
 
 - **Extensions de recherche** : passages de transcription, navigation temporelle, filtres avancés et recherche sémantique restent distincts de la V1 globale décrite en section 1.4 ; voir [Roadmap](05-roadmap.md).
-- **MCP** : interface future pour exposer les cas d'usage métier à un agent, sans accès direct aux primitives de
-  persistance ; outils et permissions restent à décider.
 - **IA intégrée** : facultative, postérieure aux primitives métier ; candidates : résumés, tags suggérés,
   chapitrage, questions/réponses et extraction d'informations. Aucun provider n'est choisi.
 - **Autres pistes** : annotations structurées, plages temporelles, sources supplémentaires, STT, sélection de

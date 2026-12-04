@@ -8,10 +8,10 @@ de propriété n'est ajouté aux vidéos et notes existantes.
 
 A3.2 fournit les politiques explicites `local`, `both` et `oidc`, avec une association
 externe déclarative. Les autorités et procédures de récupération sont décrites dans
-[Configuration](configuration.md). L'administration Web et l'association interactive
+[Configuration](configuration.md). L'administration Web de l’identité du propriétaire et l'association interactive
 restent réservées à A3.3 ; aucune confiance dans un proxy n’est ajoutée.
 
-MCP peut être activé avec une clé Bearer obligatoire. L'administration Web des clés,
+MCP est actif par défaut avec une clé Bearer obligatoire. L'administration Web des clés,
 leur indépendance vis-à-vis d'OIDC et la récupération de sécurité sont décrites dans
 [Clés API](api-keys.md). REST conserve exclusivement les sessions et le CSRF.
 

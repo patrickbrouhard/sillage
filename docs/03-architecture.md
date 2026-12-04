@@ -107,6 +107,9 @@ Le navigateur dispose d'une session locale d'édition ; elle n'est pas l'autorit
 
 - **`Get`** : lecture strictement locale de la transcription référencée et de son snapshot JSON3 ; aucune requête YouTube.
 - **`Fetch`** : acquisition explicite de la caption sélectionnée, normalisation du contenu, publication d'un nouveau snapshot et mise à jour de l'identité persistée `(video_source_id, language, provenance)`.
+- **`Ensure`** : réutilisation d’une acquisition locale lisible ou, en l’absence d’acquisition, appel au même traitement distant que `Fetch`. Une erreur de lecture du snapshot est transmise au client.
+
+Le POST REST (`Fetch`) et l’outil MCP `ensure_transcript` (`Ensure`) réservent la même source avant la vérification du snapshot ou l’accès au fournisseur. Une demande concurrente sur cette source reçoit immédiatement HTTP 409 `transcript_busy` en REST ou l’erreur d’outil `busy` en MCP. Les lectures locales restent possibles pendant l’acquisition.
 
 Le port de provider retourne un contenu normalisé et les octets source opaques ; la connaissance de JSON3 et des formats `yt-dlp` reste dans l'adapter. La langue audio de la source ne doit jamais être déduite de la caption. La sélection originale est une préférence explicite, **pas une garantie** d'identité avec la piste audio.
 
@@ -290,7 +293,7 @@ L'API `/api/v1` est construite avec `net/http` et Chi. Les handlers sont minces,
 - Erreurs métier transformées en **statuts et codes publics stables**. Un `stderr`, un chemin hôte ou une exception technique ne fait jamais partie du corps public.
 - Les listes renvoient leurs enveloppes (`{"videos": [...]}`, `{"tags": [...]}`, etc.), les éléments et associations leur ordre déterministe ; les champs facultatifs sont représentés selon le contrat REST existant.
 - Les acquisitions synchrones sont bornées par `SILLAGE_POST_TIMEOUT` et annulées avec le contexte HTTP ; les travaux asynchrones ont leur propre contexte serveur.
-- La frontière HTTP exige une session Web pour toutes les données privées et un jeton CSRF pour les mutations. Le shell statique et les points d’entrée de connexion sont publics. Voir [Sécurité](security.md).
+- La frontière REST exige une session Web pour les données privées et un jeton CSRF pour les mutations. Le shell statique et les points d’entrée de connexion sont publics. Voir [Sécurité](security.md).
 
 Les limites chiffrées et exemples de payloads en vigueur sont également documentés dans le [README](../README.md). Ne pas changer un code REST pour simplifier la documentation.
 

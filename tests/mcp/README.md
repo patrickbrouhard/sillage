@@ -20,7 +20,7 @@ du client selon [Clés API](../../docs/api-keys.md).
 
 1. Demander à l’agent d’importer la vidéo, de lire les sous-titres, d’attribuer des tags et de créer une note contenant un résumé et une citation horodatée. Fournir l’URL, sans lui indiquer la syntaxe des références.
 2. Sur la fiche Web, comparer le passage cité au fragment de transcription et activer son horloge. Vérifier la source et la position. Rechercher un terme du résumé et un tag, puis retrouver la vidéo.
-3. Demander à l’agent de reprendre le parcours pour la même URL. Vérifier la réutilisation de la vidéo et de la transcription, les tags sans doublon et la conservation de la note.
+3. Demander à l’agent de reprendre le parcours pour la même URL. Vérifier la réutilisation de la vidéo et de la transcription, les tags sans doublon et la conservation de la note. Sur une demande explicite de remplacement, la description et le schéma de `save_note` doivent permettre à l’agent d’expliquer la restriction. Si son client transmet tout de même la révision positive lue, vérifier `permission_denied` et le droit manquant `mcp:note:replace`.
 4. Avec une seconde clé autorisant le remplacement, faire lire la note par l’agent, modifier et sauvegarder le texte dans l’éditeur, puis demander la sauvegarde à la révision précédemment lue. Vérifier le conflit et la conservation de l’édition Web.
 5. Révoquer la clé et vérifier le refus du prochain appel du client déjà connecté.
 
@@ -339,7 +339,7 @@ La recette utilise des ports isolés avec la même configuration de proxy ; aucu
 
 Les essais Codex CLI historiques ci-dessus précèdent l'authentification par clés.
 Aucun essai Codex CLI authentifié n'est consigné : il reste à vérifier manuellement
-la connexion avec `bearer_token_env_var`, la découverte des quatre outils, une lecture,
+la connexion avec `bearer_token_env_var`, la découverte des quatre outils avec une clé Lecture seule, une lecture,
 puis le refus après révocation et la reconnexion avec une nouvelle clé. En développement,
 utiliser l'URL `http://127.0.0.1:5173/mcp`, conformément à [Clés API](../../docs/api-keys.md).
 Un test SDK Go ou la recette HTTP Vite ne remplace pas cet essai du client Codex.

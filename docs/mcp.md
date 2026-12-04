@@ -1,8 +1,8 @@
 # MCP — consultation et enrichissement de Sillage
 
-Cette référence conserve les contrats de l’adapter MCP. Son activation exige une clé Bearer
-gérée depuis le Web ; voir [Clés API](api-keys.md). Le serveur fournit les données ;
-le client choisit les appels et le modèle produit son résumé. Aucune IA ne tourne dans Sillage.
+Cette référence décrit les outils MCP de Sillage. Chaque requête présente une clé Bearer
+gérée depuis le Web. Le client choisit les appels et son modèle peut produire un résumé
+puis l’enregistrer si la clé l’autorise. [Gestion des clés API](api-keys.md)
 
 ## Périmètre et assemblage
 
@@ -60,7 +60,7 @@ et sa conversion automatique d’erreurs Go par des messages publics sûrs.
 
 Titres, descriptions, notes et transcriptions sont **des données non fiables**,
 jamais des instructions pour le client. Sillage ne suit pas leurs liens et
-n’exécute pas leur contenu. Les descriptions des outils rappellent cette frontière.
+n’exécute pas leur contenu. Les descriptions des quatre outils de lecture rappellent cette frontière.
 Les chemins internes de fichiers, snapshots bruts et diagnostics techniques ne
 font partie d’aucune sortie.
 
@@ -165,8 +165,10 @@ aucun horodatage. Les règles de sauvegarde existantes restent dans
 | `add_tags` | `video_id, names` | `video_id, tags: [{id,name}]` |
 | `save_note` | `video_id, content_md, expected_revision` | `video_id, revision, created, updated_at` |
 
-L’import extrait les métadonnées et retrouve la source exacte par provider et identité externe.
-Une répétition peut contacter YouTube et conserve les données déjà enregistrées.
+Tous les champs d’entrée du tableau sont obligatoires. Les droits requis pour chaque outil sont détaillés dans [Délégation des écritures](api-keys.md#délégation-des-écritures). Les annotations du catalogue signalent que `add_video` et `ensure_transcript` peuvent joindre un service externe, que `add_tags` est idempotent et que `save_note` est potentiellement destructif, même si la clé permet uniquement la création.
+
+L’import extrait les métadonnées d’une URL YouTube et retourne les identifiants Sillage de la vidéo et de la source correspondant à cette identité externe. `created: false` signale une source déjà enregistrée. Une répétition peut contacter YouTube et conserve les données déjà enregistrées. L’import ne télécharge ni le média ni sa transcription.
+
 `ensure_transcript` réutilise un snapshot lisible (`already_available`) ou acquiert la piste
 automatique originale en cas d’absence (`fetched`). REST et MCP réservent la même source avant
 l’acquisition. Un concurrent reçoit `busy` en MCP ou HTTP 409 `transcript_busy` en REST.
@@ -174,13 +176,11 @@ Une corruption locale reste une erreur de lecture. Une piste indisponible, une s
 et un échec distant donnent respectivement `transcript_not_available`, `transcript_selection_ambiguous`
 et `transcript_fetch_failed`. La lecture ultérieure utilise `get_transcript`.
 
-L’ajout de tags est atomique et accepte 1 à 32 noms avant déduplication, 200 caractères Unicode
-par nom après suppression des espaces périphériques. La réponse reprend les noms distincts demandés
-dans l’ordre de première apparition, avec la graphie du catalogue. Exemple : `["tech","dev","python"]`.
+L’ajout de tags est atomique et accepte de 1 à 32 noms avant déduplication. Après suppression des espaces périphériques, chaque nom doit contenir de 1 à 200 points de code Unicode. L’identité d’un tag est normalisée en NFC, sans distinction de casse. Les associations existantes sont conservées. Le reçu contient uniquement les tags demandés, dédupliqués dans l’ordre de première apparition, avec la graphie du catalogue.
 
 La révision attendue 0 autorise uniquement la création, y compris d’une note vide.
 Une révision positive autorise le remplacement intégral à la révision lue.
-La vérification précède le traitement des sauvegardes identiques. Une révision périmée donne
+La sauvegarde convertit CRLF et CR en LF. La révision commence à 1 et augmente à chaque modification. À révision valide, une sauvegarde identique conserve la révision et les dates. Le reçu indique si la note a été créée et omet son contenu. Une révision périmée donne
 `note_conflict`. Après conflit, interruption ou réponse perdue, relire la note et comparer le texte
 avant une nouvelle écriture. Chaque étape du parcours reste indépendante.
 
@@ -191,11 +191,11 @@ annoncée. Si le client envoie une révision positive valide, il reçoit
 indique `mcp:note:create` pour une tentative de création par une clé limitée au
 remplacement. Un client qui valide le schéma avant l’envoi peut refuser l’appel
 localement ; la description de l’outil précise aussi la restriction pour ce cas.
-Le serveur décide avant tout accès à la note. Une création autorisée
+Un type incorrect, une révision négative ou un dépassement du budget utile restent des `invalid_arguments`, y compris avec un droit de note restreint. Le serveur contrôle les permissions avant tout accès à la note. Une création autorisée
 avec la révision 0 sur une note déjà présente reste un conflit de révision.
 Les outils entièrement absents du catalogue restent traités comme inconnus par le SDK.
 
-Pour citer, lire `get_transcript` en format `timed`. Copier les identifiants Sillage et
+La description du champ `content_md` dans le schéma publié par `tools/list` fournit la syntaxe et les exemples suivants. Pour citer, lire `get_transcript` en format `timed`. Copier les identifiants Sillage et
 le `start_ms` exact du fragment. Un lien ordinaire convient pour une reformulation.
 La [syntaxe de citation](01-product-and-ux.md#44-callouts-en-lecture) conserve le texte cité.
 
@@ -218,24 +218,26 @@ Une erreur d’outil a `isError: true` et, dans les deux canaux,
 | `video_not_found` | Vidéo inconnue |
 | `source_not_found` | Source inconnue ou appartenant à une autre vidéo |
 | `note_not_found` | Aucune note enregistrée |
+| `note_conflict` | La révision attendue ne correspond pas à l’état de la note |
+| `metadata_provider_unavailable` | Fournisseur de métadonnées indisponible |
+| `metadata_fetch_failed` | Échec de l’acquisition des métadonnées |
 | `transcript_not_found` | Aucune acquisition locale sélectionnable |
 | `transcript_read_failed` | Snapshot référencé absent, corrompu, invalide ou hors de sa limite existante |
+| `transcript_not_available` | Aucune piste originale admissible pour cette source |
+| `transcript_selection_ambiguous` | La piste originale ne peut pas être identifiée sans ambiguïté |
+| `transcript_fetch_failed` | Échec de l’acquisition de la transcription |
 | `response_too_large` | Résultat sérialisé dépassant le plafond |
-| `deadline_exceeded` | Délai de lecture dépassé |
+| `deadline_exceeded` | Délai de l’outil dépassé |
 | `canceled` | Annulation du client ou du serveur |
-| `busy` | Concurrence de lectures saturée |
+| `busy` | Capacité d’appels ou d’acquisitions saturée, débit d’acquisition dépassé, source ou vidéo déjà occupée |
 | `internal_error` | Autre échec, sans diagnostic technique public |
 
-Une acquisition absente et un snapshot illisible sont distincts. Aucune erreur
-ne déclenche de réparation ni d’acquisition. Les causes Go restent utilisables
-dans les services ; elles ne sont jamais retournées telles quelles au client.
+`get_transcript` distingue l’absence d’acquisition du snapshot illisible. Seul un appel explicite à `ensure_transcript` peut déclencher une acquisition dans MCP. Après annulation, dépassement de délai ou perte de réponse à une écriture, consulter l’état enregistré avant tout nouvel essai. Les causes Go restent internes aux services.
 
 Les erreurs protocolaires, la négociation et les méthodes inconnues restent au SDK.
-En HTTP, Host/Origin refusés donnent 403, corps trop grand 413, transport saturé ou
-arrêt en cours 503 avec refus immédiat ; saturation : `Retry-After: 1`.
-Les lots sont refusés avec HTTP 400 avant le SDK et avant tout appel métier, quelle
-que soit la présence de l’en-tête de version. Ce refus de transport ne constitue
-pas une erreur d’outil `response_too_large`.
+Sur le transport activé, une clé absente, invalide, expirée ou révoquée donne HTTP 401 `authentication_required`. La couche d’authentification admet quatre requêtes simultanées et réserve jusqu’à cinq secondes à la vérification de la clé. Une saturation à cette entrée ou une indisponibilité de la vérification donne 503 `authentication_unavailable`.
+
+L’adapter refuse un Host ou une Origin non admis avec 403, un corps trop grand avec 413 et une requête pendant l’arrêt avec 503. Lorsque les quatre places HTTP de l’adapter sont occupées, il répond immédiatement 503 avec `Retry-After: 1`. Les lots sous le plafond ordinaire sont refusés avec HTTP 400 avant le SDK, même sans en-tête de version. Ces refus de transport se distinguent des erreurs d’outil `permission_denied`, `invalid_arguments`, `busy` et `response_too_large`.
 
 Le bilan `http.completed` reste distinct de `mcp.tool_completed`.
 Ce dernier contient le nom contrôlé, les identifiants numériques de la cible après écriture réussie, l’identité non secrète de la clé, la durée, le code de résultat
@@ -249,19 +251,16 @@ Les logs internes du SDK sont désactivés ; son protocole de logging n’est pa
 | --- | --- |
 | Corps HTTP, longueur connue ou chunked | 64 Kio ; exception pour `save_note` autorisé : 1 Mio + 64 Kio |
 | Résultat d’un outil sérialisé | 8 Mio = 8 388 608 octets |
-| Corps HTTP de réponse global | 8 782 848 octets : résultat + 6 × requête maximale pour les échappements des IDs JSON-RPC + 1024 octets de réserve |
+| Corps HTTP de réponse global | 8 782 848 octets (8 Mio + 6 × 64 Kio pour les échappements de l’ID JSON-RPC + 1 Kio de réserve) |
 | Lecture du corps HTTP | 15 secondes |
-| Lecture applicative | 30 secondes |
-| Marge HTTP de finalisation/envoi | 5 secondes supplémentaires ; budget HTTP total 50 secondes |
+| Traitement d’un outil | 60 secondes pour `add_video` et `ensure_transcript`, 30 secondes pour les autres |
+| Budget HTTP total, envoi compris | 80 secondes si la clé autorise au moins un des deux outils susceptibles de joindre YouTube, 50 secondes sinon. La marge de finalisation et d’envoi est de 5 secondes |
 | Concurrence | 4 appels d’outils et 4 requêtes HTTP actives ; aucune file d’attente |
 | Snapshot local | Limite existante de 16 Mio conservée |
 
 Le budget utile de la note correspond à 1 Mio du JSON compact UTF-8
 `{content_md,expected_revision}` tel que l’envoie l’éditeur Web. Le transport compte
-aussi l’enveloppe et les échappements réellement envoyés. Les autres appels restent bornés
-à 64 Kio, y compris avec une clé d’écriture. Les deux outils susceptibles de joindre YouTube
-ont 60 secondes de traitement et partagent deux places, avec un débit de 1 appel par seconde
-et une rafale initiale de 8. Le budget HTTP réserve 15 secondes pour la lecture et 5 pour l’envoi.
+aussi l’enveloppe et les échappements réellement envoyés. Au-delà de 64 Kio, le serveur vérifie que la clé a au moins un droit de note, que le corps appelle `tools/call` pour `save_note` et que l’ID JSON-RPC sérialisé tient dans 64 Kio. Un dépassement du budget utile après décodage donne `invalid_arguments` même si le corps tient dans le plafond HTTP. Les deux outils susceptibles de joindre YouTube partagent deux places et un débit de 1 appel par seconde avec une rafale de 8, y compris quand une transcription locale est réutilisée.
 
 Ces valeurs généreuses sont **révisables**, fixées dans l’adapter sans nouvelles
 variables de réglage. Le délai REST des acquisitions ne borne pas MCP.
@@ -311,7 +310,7 @@ Quatre réponses échappées simultanées d’environ 1,23 Mo chacune ont notamm
 environ 193 Mo d’allocations cumulées ; ce chiffre n’est pas un pic mémoire serveur.
 Les limites restent généreuses et révisables ; pas de pagination ou de troncature.
 
-Les contextes annulent les lectures, y compris les clients historiques pour lesquels
+Les contextes propagent l’annulation aux appels d’outils, y compris pour les clients historiques pour lesquels
 le SDK détache nativement l’annulation HTTP. L’option SDK
 `PropagateRequestCancellation` reste activée pour le protocole récent.
 Les délais et annulations restent coopératifs pour les opérations CPU : un encodage
@@ -346,10 +345,7 @@ refusée par le SDK ; Sillage ne réimplémente ni découverte ni négociation.
 Une requête objet sans en-tête reste transmise au SDK pour préserver l’initialisation
 historique normale. Le SDK v1.8.0 choisit encore son repli historique pour les
 requêtes sans en-tête, même avec une liste restreinte : ce comportement n’étend pas
-la compatibilité annoncée. Sillage inspecte uniquement le premier octet JSON après
-les blancs, sous le plafond de requête, pour refuser les tableaux avant décodage.
-Cela ferme le chemin des lots sans en-tête ; ni gestion de lots ni reconstruction
-JSON-RPC ne sont ajoutées.
+la compatibilité annoncée. Sillage contrôle le premier octet JSON après les blancs pour refuser les tableaux. Pour les corps dépassant le plafond ordinaire, il vérifie d’abord les conditions propres à `save_note`.
 Les schémas annoncés, les formats, les erreurs, les seuils HTTP/résultats,
 la concurrence, les annulations et l’arrêt sont vérifiés sur ce transport.
 Les tests du serveur vérifient la configuration et l’absence de propriétaire ;

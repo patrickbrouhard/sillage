@@ -360,7 +360,7 @@ les bornes et erreurs REST dans [Architecture](docs/03-architecture.md#66-progre
 
 | Méthode | Route | Comportement |
 | --- | --- | --- |
-| `POST` | `/api/v1/videos/{video_id}/sources/{source_id}/transcript` | Acquisition/actualisation explicite ; **corps vide**, `200` après persistance |
+| `POST` | `/api/v1/videos/{video_id}/sources/{source_id}/transcript` | Acquisition/actualisation explicite, **corps vide**. Retourne `200` après persistance ou `409 transcript_busy` si REST ou MCP réserve déjà la source pour acquisition |
 | `GET` | `/api/v1/videos/{video_id}/sources/{source_id}/transcript` | Relecture **strictement locale** du snapshot ; aucune acquisition distante |
 
 ```bash
@@ -549,7 +549,8 @@ La documentation de référence est organisée ainsi :
 | [03-architecture.md](docs/03-architecture.md) | Services, adapters, API et garanties techniques |
 | [configuration.md](docs/configuration.md) | Provisionnement déclaratif, secrets, adoption et récupération |
 | [security.md](docs/security.md) | Propriétaire, sessions Web, administration et continuité des notes |
-| [mcp.md](docs/mcp.md) | Contrats de l’adapter MCP authentifié |
+| [api-keys.md](docs/api-keys.md) | Gestion des clés, permissions, confirmation d’identité et révocation |
+| [mcp.md](docs/mcp.md) | Outils de lecture et d’écriture, schémas, limites et erreurs |
 | [04-tech-stack-and-decisions.md](docs/04-tech-stack-and-decisions.md) | Stack et choix techniques en vigueur |
 | [05-roadmap.md](docs/05-roadmap.md) | État d'avancement et jalons futurs |
 | [06-open-questions.md](docs/06-open-questions.md) | Questions et décisions non résolues |
@@ -560,6 +561,6 @@ Les instructions de travail propres au dépôt sont dans [AGENTS.md](AGENTS.md).
 
 ## Prochaines étapes
 
-La recherche globale SQLite FTS5 et l’authentification Web locale/OIDC sont disponibles. L’administration Web (A3.3), le déploiement homelab restent des tranches distinctes ; les clés API/MCP sont administrées depuis le Web. L’IA intégrée reste à cadrer. La recherche de passages de transcription et la navigation temporelle depuis les résultats restent des extensions distinctes.
+Les prochains essais MCP portent sur l’enrichissement avec un agent et l’émission de clés d’écriture avec Authelia. L’administration Web de l’identité du propriétaire (A3.3) et le déploiement homelab restent des tranches distinctes. L’IA intégrée reste à cadrer. La recherche de passages de transcription et la navigation temporelle depuis les résultats restent des extensions distinctes.
 
 La [roadmap](docs/05-roadmap.md) donne l'état des jalons et leurs objectifs ; [les questions ouvertes](docs/06-open-questions.md) recensent les choix qui ne sont pas encore tranchés. Leur présence dans ces fichiers ne signifie pas qu'ils sont implémentés ou approuvés.
