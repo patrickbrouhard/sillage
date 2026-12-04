@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -54,13 +55,14 @@ func (s *APIKeys) Create(ctx context.Context, sessionHash, name string, expires 
 
 // CreateScoped émet les droits explicitement confirmés par le propriétaire.
 func (s *APIKeys) CreateScoped(ctx context.Context, sessionHash, name string, expires *time.Time, permissions string) (APIKey, string, error) {
-	for _, grant := range strings.Fields(permissions) {
-		switch grant {
-		case "mcp:video:add", "mcp:transcript:ensure", "mcp:tags:add", "mcp:note:create", "mcp:note:replace":
-		default:
+	grants := strings.Fields(permissions)
+	for _, grant := range grants {
+		if !ValidWritePermission(grant) {
 			return APIKey{}, "", ErrKeyInput
 		}
 	}
+	slices.Sort(grants)
+	permissions = strings.Join(slices.Compact(grants), " ")
 	now := time.Now().UTC()
 	if !utf8.ValidString(name) || strings.TrimSpace(name) != name || name == "" || len(name) > 128 || strings.ContainsAny(name, "\r\n\x00") || (expires != nil && !expires.After(now)) {
 		return APIKey{}, "", ErrKeyInput
@@ -126,4 +128,14 @@ func (key APIKey) Allows(permission string) bool {
 		}
 	}
 	return false
+}
+
+// ValidWritePermission définit la liste fermée des droits accordés par le propriétaire.
+func ValidWritePermission(permission string) bool {
+	switch permission {
+	case "mcp:video:add", "mcp:transcript:ensure", "mcp:tags:add", "mcp:note:create", "mcp:note:replace":
+		return true
+	default:
+		return false
+	}
 }

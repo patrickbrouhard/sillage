@@ -377,7 +377,7 @@ func (h *AuthHandler) serveKeys(w http.ResponseWriter, r *http.Request, sessionH
 	case path == "/api/v1/api-keys/confirm" && r.Method == http.MethodPost:
 		h.confirmKey(w, r)
 		return
-	case path == "/api/v1/api-keys/issue" && r.Method == http.MethodPost:
+	case (path == "/api/v1/api-keys/issue" || path == "/api/v1/api-keys/cancel-confirmation") && r.Method == http.MethodPost:
 		h.issueConfirmedKey(w, r, sessionHash)
 		return
 	case path == "/api/v1/api-keys" && r.Method == http.MethodGet:

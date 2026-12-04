@@ -52,6 +52,9 @@ func TestAPIKeysHTTPIsolation(t *testing.T) {
 		return w
 	}
 	csrf := auth.Digest("csrf:" + token)
+	if denied := request("POST", "/api/v1/api-keys/confirm", `{"name":"agent","method":"local","password":"incorrect","permissions":["mcp:note:replace"]}`, token, "", csrf); denied.Code != 403 {
+		t.Fatal("incorrect password", denied.Code)
+	}
 	proof := request("POST", "/api/v1/api-keys/confirm", `{"method":"local","name":"writer","permissions":["mcp:note:create"],"password":"une phrase suffisamment longue"}`, token, "", csrf)
 	var confirmed struct {
 		Confirmation string `json:"confirmation"`

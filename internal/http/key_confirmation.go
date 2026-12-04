@@ -46,9 +46,7 @@ func (h *AuthHandler) confirmKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, p := range in.Permissions {
-		switch p {
-		case "mcp:video:add", "mcp:transcript:ensure", "mcp:tags:add", "mcp:note:create", "mcp:note:replace":
-		default:
+		if !auth.ValidWritePermission(p) {
 			authError(w, r, 400, "invalid_key")
 			return
 		}
@@ -104,6 +102,14 @@ func (h *AuthHandler) issueConfirmedKey(w http.ResponseWriter, r *http.Request, 
 	}
 	h.flowMu.Lock()
 	flow := h.flows[input.Confirmation]
+	if r.URL.Path == "/api/v1/api-keys/cancel-confirmation" {
+		if flow != nil && flow.draft != nil && auth.Digest(flow.previous) == sessionHash {
+			delete(h.flows, input.Confirmation)
+		}
+		h.flowMu.Unlock()
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	if flow == nil || flow.draft == nil || !flow.confirmed || time.Now().After(flow.expires) || auth.Digest(flow.previous) != sessionHash {
 		h.flowMu.Unlock()
 		authError(w, r, 403, "confirmation_required")

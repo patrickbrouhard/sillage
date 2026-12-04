@@ -54,6 +54,23 @@ export function APIKeys() {
   })
   return () => { alive.current = false; generation.current++; unsubscribe() }
  }, [])
+ async function cancelConfirmation() {
+  setBusy(true)
+  try {
+   const result = await apiFetch('/api/v1/api-keys/cancel-confirmation', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({confirmation}),
+   })
+   if (!result.ok) throw new Error()
+   setConfirmation('')
+   setProviderURL('')
+  } catch {
+   setError('Annulation non confirmée. Réessayez.')
+  } finally {
+   setBusy(false)
+  }
+ }
  async function mutate(action: 'create' | 'revoke' | 'all', id?: string) {
   if (pending.current) return
   if (action !== 'create' && !window.confirm(action === 'all' ? 'Révoquer toutes les clés API ? Les sessions Web resteront ouvertes.' : 'Révoquer cette clé API ?')) return
@@ -110,7 +127,7 @@ export function APIKeys() {
    </fieldset>
    {providerURL && <p>Terminez la confirmation chez le fournisseur puis revenez ici. <a href={providerURL} target="_blank" rel="noopener noreferrer">Ouvrir la confirmation SSO</a></p>}
    <button className="button" disabled={busy}>{permissions.length && !confirmation ? 'Confirmer mon identité' : 'Créer une clé'}</button>
-   {confirmation && <button type="button" disabled={busy} onClick={()=>{setConfirmation('');setProviderURL('')}}>Modifier la demande</button>}
+   {confirmation && <button type="button" disabled={busy} onClick={()=>void cancelConfirmation()}>Modifier la demande</button>}
   </form>
   {secret && <div className="notice"><p>Copiez ce secret maintenant. Il ne sera plus consultable après fermeture de cet encart.</p><code>{secret}</code><div>
    <button className="button" onClick={() => void navigator.clipboard.writeText(secret).catch(() => setError('Copie impossible : sélectionnez le secret pour le copier manuellement.'))}>Copier</button>

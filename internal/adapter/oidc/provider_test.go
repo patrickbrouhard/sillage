@@ -31,6 +31,7 @@ func TestProtocol(t *testing.T) {
 	var audience any = "client"
 	authorizedParty := ""
 	accessTokenHash := ""
+	var authTime *int64
 	issuedAt := time.Now().Unix()
 	expiration := time.Now().Add(time.Hour).Unix()
 	verifier := oauth2.GenerateVerifier()
@@ -57,7 +58,11 @@ func TestProtocol(t *testing.T) {
 			if tokenIssuer != "" {
 				iss = tokenIssuer
 			}
-			data, _ := json.Marshal(map[string]any{"iss": iss, "sub": subject, "aud": audience, "exp": expiration, "iat": issuedAt, "nonce": nonce, "azp": authorizedParty, "at_hash": accessTokenHash})
+			claims := map[string]any{"iss": iss, "sub": subject, "aud": audience, "exp": expiration, "iat": issuedAt, "nonce": nonce, "azp": authorizedParty, "at_hash": accessTokenHash}
+			if authTime != nil {
+				claims["auth_time"] = *authTime
+			}
+			data, _ := json.Marshal(claims)
 			signed, err := signer.Sign(data)
 			if err != nil {
 				t.Error(err)
@@ -92,6 +97,14 @@ func TestProtocol(t *testing.T) {
 	}
 	if err := provider.Verify(context.Background(), "code", "nonce", verifier); err != nil {
 		t.Fatal(err)
+	}
+	started := time.Now()
+	for _, stamp := range []*int64{nil, ptrTime(started.Add(-time.Hour)), ptrTime(started.Add(time.Hour)), ptrTime(started)} {
+		authTime = stamp
+		err := provider.VerifyFresh(context.Background(), "code", "nonce", verifier, started)
+		if (err == nil) != (stamp != nil && *stamp == started.Unix()) {
+			t.Fatal("unexpected auth_time decision", stamp, err)
+		}
 	}
 	for _, scenario := range []string{"subject", "nonce", "audience", "expiration", "issuer", "verifier", "signature", "azp", "multi-audience", "at_hash", "future-issued", "outage"} {
 		t.Run(scenario, func(t *testing.T) {
@@ -144,3 +157,5 @@ func TestConfigurationAndOfflineConstruction(t *testing.T) {
 		}
 	}
 }
+
+func ptrTime(t time.Time) *int64 { v := t.Unix(); return &v }
