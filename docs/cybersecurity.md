@@ -48,7 +48,7 @@ Pour importer les métadonnées, Sillage vérifie le protocole HTTP(S), l’abse
 
 ### Borner le coût d’une requête
 
-Une requête autorisée peut épuiser la mémoire ou occuper le service trop longtemps. MCP limite le corps HTTP à 64 Kio avant décodage et admet au plus quatre lectures simultanées. À saturation, l’appelant reçoit un 503 avec un délai avant nouvel essai. Le test vérifie aussi la limite de taille lorsque le client envoie le corps par morceaux sans annoncer sa longueur. Côté média, un autre test annule une commande et contrôle qu’un processus enfant récalcitrant cesse lui aussi de tourner. Ces bornes préservent la capacité de traitement, au prix du refus de certaines demandes légitimes en période de charge. [Limites et tests MCP](../internal/adapter/mcp/limits_test.go) · [Annulation d’un traitement média](../internal/adapter/ytdlp/media_test.go)
+Une requête autorisée peut épuiser la mémoire ou occuper le service trop longtemps. MCP limite les requêtes ordinaires à 64 Kio et accorde un budget spécifique aux sauvegardes de notes autorisées avant décodage et admet au plus quatre lectures simultanées. À saturation, l’appelant reçoit un 503 avec un délai avant nouvel essai. Le test vérifie aussi la limite de taille lorsque le client envoie le corps par morceaux sans annoncer sa longueur. Côté média, un autre test annule une commande et contrôle qu’un processus enfant récalcitrant cesse lui aussi de tourner. Ces bornes préservent la capacité de traitement, au prix du refus de certaines demandes légitimes en période de charge. [Limites et tests MCP](../internal/adapter/mcp/limits_test.go) · [Annulation d’un traitement média](../internal/adapter/ytdlp/media_test.go)
 
 ## 4. Sécuriser l’exploitation et préparer la récupération
 

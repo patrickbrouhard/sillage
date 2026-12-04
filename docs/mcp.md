@@ -1,4 +1,4 @@
-# MCP — lectures locales de Sillage
+# MCP — consultation et enrichissement de Sillage
 
 Cette référence conserve les contrats de l’adapter MCP. Son activation exige une clé Bearer
 gérée depuis le Web ; voir [Clés API](api-keys.md). Le serveur fournit les données ;
@@ -13,11 +13,9 @@ Le [guide du SDK](https://github.com/modelcontextprotocol/go-sdk/blob/v1.8.0/doc
 et son [transport](https://github.com/modelcontextprotocol/go-sdk/blob/v1.8.0/mcp/streamable.go)
 définissent les comportements protocolaires utilisés.
 
-L’adapter est conçu pour partager `search.Service`, `video.Service`,
-`transcript.Service` et `note.Service` avec REST ; il est assemblé par `cmd/server` lorsque MCP est activé.
-Les interfaces de l’adapter ne donnent accès qu’à `Search`, `GetVideo` et aux deux
-lectures `Get`. Il n’appelle jamais REST, `Fetch`, un provider distant ou une écriture.
-Le SDK et les DTO MCP restent hors du cœur applicatif.
+Les services vidéo, transcription, notes, tags et recherche sont partagés avec REST.
+Les DTO et le SDK restent dans l’adapter. Le propriétaire délègue les opérations via
+les [permissions des clés](api-keys.md). Le modèle et son orchestration appartiennent au client.
 
 Le seul endpoint est `/mcp`, en **Streamable HTTP stateless**, avec réponses JSON.
 Il ne crée aucune session applicative ni stockage de reprise. Le SDK gère découverte,
@@ -27,8 +25,9 @@ La route et ses sous-chemins sont réservés avant la SPA : désactivé, `/mcp` 
 404 ; activé, les méthodes non prises en charge sont refusées par le SDK.
 REST, les fichiers statiques et les navigations Web gardent leurs routes.
 
-Exactement quatre tools sont annoncés, annotés comme lectures idempotentes,
-non destructives et sans accès distant. Aucune resource, prompt, subscription,
+Les quatre lectures sont disponibles avec toute clé. Les écritures sont annoncées et
+exécutées selon les droits de la requête. Le catalogue est privé et immédiatement périmé.
+Aucune resource, prompt, subscription,
 capacité de logging MCP, notification de changement de liste ou autre capacité
 optionnelle n’est annoncée.
 
@@ -157,6 +156,45 @@ vide réussit avec `content_md: ""`. La lecture ne crée ni note ni révision et
 aucun horodatage. Les règles de sauvegarde existantes restent dans
 [l’architecture](03-architecture.md#23-notes-et-concurrence).
 
+## Enrichissement
+
+| Outil | Entrée | Reçu |
+| --- | --- | --- |
+| `add_video` | `url` YouTube | `video_id, source_id, created` |
+| `ensure_transcript` | `video_id, source_id` | `video_id, source_id, transcript_id, language, provenance, last_fetched_at, status` |
+| `add_tags` | `video_id, names` | `video_id, tags: [{id,name}]` |
+| `save_note` | `video_id, content_md, expected_revision` | `video_id, revision, created, updated_at` |
+
+L’import extrait les métadonnées et retrouve la source exacte par provider et identité externe.
+Une répétition peut contacter YouTube et conserve les données déjà enregistrées.
+`ensure_transcript` réutilise un snapshot lisible (`already_available`) ou acquiert la piste
+automatique originale en cas d’absence (`fetched`). REST et MCP réservent la même source avant
+l’acquisition. Un concurrent reçoit `busy` en MCP ou HTTP 409 `transcript_busy` en REST.
+Une corruption locale reste une erreur de lecture. Une piste indisponible, une sélection ambiguë
+et un échec distant donnent respectivement `transcript_not_available`, `transcript_selection_ambiguous`
+et `transcript_fetch_failed`. La lecture ultérieure utilise `get_transcript`.
+
+L’ajout de tags est atomique et accepte 1 à 32 noms avant déduplication, 200 caractères Unicode
+par nom après suppression des espaces périphériques. La réponse reprend les noms distincts demandés
+dans l’ordre de première apparition, avec la graphie du catalogue. Exemple : `["tech","dev","python"]`.
+
+La révision attendue 0 autorise uniquement la création, y compris d’une note vide.
+Une révision positive autorise le remplacement intégral à la révision lue.
+La vérification précède le traitement des sauvegardes identiques. Une révision périmée donne
+`note_conflict`. Après conflit, interruption ou réponse perdue, relire la note et comparer le texte
+avant une nouvelle écriture. Chaque étape du parcours reste indépendante.
+
+Pour citer, lire `get_transcript` en format `timed`. Copier les identifiants Sillage et
+le `start_ms` exact du fragment. Un lien ordinaire convient pour une reformulation.
+La [syntaxe de citation](01-product-and-ux.md#44-callouts-en-lecture) conserve le texte cité.
+
+```markdown
+[1:23](sillage://videos/42/sources/73?start_ms=83450)
+
+> [!quote:tr](sillage://videos/42/sources/73?start_ms=83450) Titre
+> Texte exact du passage.
+```
+
 ## Erreurs et journalisation
 
 Une erreur d’outil a `isError: true` et, dans les deux canaux,
@@ -188,7 +226,7 @@ que soit la présence de l’en-tête de version. Ce refus de transport ne const
 pas une erreur d’outil `response_too_large`.
 
 Le bilan `http.completed` reste distinct de `mcp.tool_completed`.
-Ce dernier contient seulement le nom contrôlé, la durée, le code de résultat
+Ce dernier contient le nom contrôlé, les identifiants numériques de la cible après écriture réussie, l’identité non secrète de la clé, la durée, le code de résultat
 et la corrélation HTTP du dépôt. Aucun argument, recherche, Markdown,
 transcription, chemin, URL ou diagnostic arbitraire n’est journalisé.
 Les logs internes du SDK sont désactivés ; son protocole de logging n’est pas annoncé.
@@ -197,14 +235,21 @@ Les logs internes du SDK sont désactivés ; son protocole de logging n’est pa
 
 | Limite | Valeur retenue |
 | --- | --- |
-| Corps HTTP, longueur connue ou chunked | 64 Kio = 65 536 octets, avant inspection du préfixe puis par le SDK |
+| Corps HTTP, longueur connue ou chunked | 64 Kio ; exception pour `save_note` autorisé : 1 Mio + 64 Kio |
 | Résultat d’un outil sérialisé | 8 Mio = 8 388 608 octets |
 | Corps HTTP de réponse global | 8 782 848 octets : résultat + 6 × requête maximale pour les échappements des IDs JSON-RPC + 1024 octets de réserve |
 | Lecture du corps HTTP | 15 secondes |
 | Lecture applicative | 30 secondes |
 | Marge HTTP de finalisation/envoi | 5 secondes supplémentaires ; budget HTTP total 50 secondes |
-| Concurrence | 4 lectures et 4 requêtes HTTP actives ; aucune file d’attente |
+| Concurrence | 4 appels d’outils et 4 requêtes HTTP actives ; aucune file d’attente |
 | Snapshot local | Limite existante de 16 Mio conservée |
+
+Le budget utile de la note correspond à 1 Mio du JSON compact UTF-8
+`{content_md,expected_revision}` tel que l’envoie l’éditeur Web. Le transport compte
+aussi l’enveloppe et les échappements réellement envoyés. Les autres appels restent bornés
+à 64 Kio, y compris avec une clé d’écriture. Les deux outils susceptibles de joindre YouTube
+ont 60 secondes de traitement et partagent deux places, avec un débit de 1 appel par seconde
+et une rafale initiale de 8. Le budget HTTP réserve 15 secondes pour la lecture et 5 pour l’envoi.
 
 Ces valeurs généreuses sont **révisables**, fixées dans l’adapter sans nouvelles
 variables de réglage. Le délai REST des acquisitions ne borne pas MCP.

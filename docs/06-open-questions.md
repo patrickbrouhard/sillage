@@ -336,10 +336,7 @@ Restent à étudier :
 La première tranche de quatre lectures locales et son transport sont définis dans
 [MCP](mcp.md). Les futurs arbitrages concernent :
 
-- Quels besoins justifieront des permissions supplémentaires aux [clés MCP de lecture](api-keys.md) ?
 - Quelle configuration HTTPS et reverse proxy documenter pour le déploiement homelab ?
-- Quelles écritures MCP apportent une valeur suffisante, avec quelles confirmations,
-  préconditions de révision et garanties de conservation ?
 - Si des clients tronquent les transcriptions représentatives, faut-il agir sur leur
   configuration, les plafonds ou un futur contrat de lecture de contenus longs ?
 - Quels besoins concrets justifieraient resources, opérations longues ou autres capacités

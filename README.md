@@ -4,7 +4,7 @@
 
 YouTube est actuellement la source prise en charge. La conception distingue la vidéo comme objet de connaissance (`Video`), sa provenance (`VideoSource`) et son éventuel fichier local (`MediaFile`). Le projet est **self-hosted**, utilisable sans intelligence artificielle et toujours en développement.
 
-> **État du projet :** le socle de travail vidéo est fonctionnel. L’authentification Web locale et OIDC est disponible ; MCP est disponible avec des clés API de lecture ; l’IA intégrée reste à développer. Voir la [roadmap](docs/05-roadmap.md) pour les prochains jalons.
+> **État du projet :** le socle de travail vidéo est fonctionnel. L’authentification Web locale et OIDC est disponible ; MCP permet la consultation et l’enrichissement avec des clés à permissions ; l’IA intégrée reste à développer. Voir la [roadmap](docs/05-roadmap.md) pour les prochains jalons.
 
 ## Déploiement déclaratif sans interaction
 
@@ -24,7 +24,7 @@ Le [démarrage Docker interactif](#démarrage-rapide-avec-docker) reste égaleme
 - **Lecture distante et locale** : lecteur YouTube ou HTML5 natif, conservation volontaire d'une vidéo avec `yt-dlp`, suivi du téléchargement, consultation des propriétés techniques, suppression explicite du fichier et bascule entre lecteurs. Si le fichier est disponible à l'ouverture, **Local** est sélectionné en premier ; aucune lecture ne démarre automatiquement.
 - **Captures PNG** : extraction d'une image au temps courant avec `ffmpeg`, insertion dans la note et conservation indépendante du fichier vidéo et du Markdown qui la référence.
 - **Recherche globale** : titres et descriptions des sources, publishers, tags directs et notes ; résultats paginés, extraits et explications.
-- **MCP en lecture seule** : quatre outils protégés par des clés API administrées depuis le Web.
+- **MCP** : quatre lectures et quatre outils d’enrichissement, avec des permissions administrées depuis le Web.
 - **API REST** : accès aux vidéos, notes, tags, transcriptions, publishers, personnes, fichiers locaux et captures.
 
 La recherche **dans une transcription ouverte** reste distincte de la recherche globale, qui n’indexe pas les transcriptions. L’IA intégrée, l’import de vidéos locales et les annotations structurées constituent des travaux futurs.
@@ -533,7 +533,7 @@ Serveur Go (net/http + Chi)
      ├── yt-dlp
      └── ffmpeg / ffprobe
 
-Adapter MCP authentifié en lecture seule → mêmes services métier
+Adapter MCP authentifié par clé à permissions → mêmes services métier
 Futur : IA intégrée et autres sources → mêmes services métier
 ```
 
@@ -560,6 +560,6 @@ Les instructions de travail propres au dépôt sont dans [AGENTS.md](AGENTS.md).
 
 ## Prochaines étapes
 
-La recherche globale SQLite FTS5 et l’authentification Web locale/OIDC sont disponibles. L’administration Web (A3.3), le déploiement homelab restent des tranches distinctes ; les clés API/MCP sont administrées depuis le Web. L’IA intégrée et les éventuelles écritures MCP restent à cadrer. La recherche de passages de transcription et la navigation temporelle depuis les résultats restent des extensions distinctes.
+La recherche globale SQLite FTS5 et l’authentification Web locale/OIDC sont disponibles. L’administration Web (A3.3), le déploiement homelab restent des tranches distinctes ; les clés API/MCP sont administrées depuis le Web. L’IA intégrée reste à cadrer. La recherche de passages de transcription et la navigation temporelle depuis les résultats restent des extensions distinctes.
 
 La [roadmap](docs/05-roadmap.md) donne l'état des jalons et leurs objectifs ; [les questions ouvertes](docs/06-open-questions.md) recensent les choix qui ne sont pas encore tranchés. Leur présence dans ces fichiers ne signifie pas qu'ils sont implémentés ou approuvés.

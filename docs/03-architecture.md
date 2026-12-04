@@ -10,7 +10,7 @@ Documents complémentaires :
 - [Roadmap](05-roadmap.md), [questions ouvertes](06-open-questions.md) et [recette manuelle des lecteurs](07-local-playback-validation.md).
 - [Historique des arbitrages significatifs](history/sillage-decisions-octobre-2026.md).
 
-**Périmètre :** REST, services applicatifs, SQLite, `yt-dlp`, `ffmpeg`/`ffprobe`, stockage local, React, Docker et l’authentification Web locale et OIDC sont implémentés. MCP en lecture seule est activable avec une clé API. L'IA intégrée, le STT et une application desktop restent des perspectives, pas des composants existants.
+**Périmètre :** REST, services applicatifs, SQLite, `yt-dlp`, `ffmpeg`/`ffprobe`, stockage local, React, Docker et l’authentification Web locale et OIDC sont implémentés. MCP expose des lectures et des écritures par clé à permissions. L'IA intégrée, le STT et une application desktop restent des perspectives, pas des composants existants.
 
 **Maintenance :** modifier les sections concernées lorsqu'un contrat évolue, sans ajouter de journal de développement. Les migrations SQL, les types et les routes du code font foi pour les détails d'implémentation ; corriger une divergence documentaire après vérification.
 
@@ -32,7 +32,7 @@ Documents complémentaires :
        SQLite / fichiers   Adapters externes
                            yt-dlp · ffmpeg · ffprobe
 
-   Adapter MCP authentifié (lecture seule) ──► mêmes services applicatifs
+   Adapter MCP authentifié par clé ──► mêmes services applicatifs
    Futur : CLI métier / desktop ──► mêmes services applicatifs
 ```
 
@@ -52,9 +52,9 @@ Une source de travail unique, actuellement la première source YouTube exploitab
 
 Le serveur Go assemble services et adapters au point de composition (`cmd/server`). En développement, Vite sert le frontend et relaie `/api` et `/mcp` vers Go en conservant Host et Origin. En production, le serveur Go sert le frontend compilé et l'API ; le navigateur ne lit directement ni SQLite ni `data/`.
 
-L’adapter `internal/adapter/mcp` expose quatre lectures avec une clé Bearer obligatoire.
+L’adapter `internal/adapter/mcp` expose les opérations autorisées par la clé Bearer.
 Il partage les services applicatifs REST, via des interfaces restreintes
-aux lectures locales ; `cmd/server` l’assemble lorsque MCP est activé.
+à chaque cas d’usage ; `cmd/server` l’assemble lorsque MCP est activé.
 SDK officiel, DTO, validation des sorties et protections HTTP restent dans l’adapter
 et la composition. Les lots sont refusés avant tout service applicatif.
 Le transport Streamable HTTP stateless, ses limites et ses contrats sont définis dans
@@ -266,7 +266,7 @@ pas un instantané entre requêtes concurrentes. Le transport distingue vidéo a
 
 Les [clés API](api-keys.md) possèdent un service indépendant des sessions, une
 persistance SQLite et une administration Web protégée par session/CSRF. Seul MCP
-accepte leur permission `mcp:read`.
+accepte ces clés et contrôle les permissions de chaque opération.
 
 ### 6.1 Conventions
 

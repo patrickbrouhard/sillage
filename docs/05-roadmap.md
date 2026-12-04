@@ -39,7 +39,7 @@ sans calendrier arrêté.
 | UX 2 — Confort de l'éditeur | Barre de sélection Markdown et création de lien ; Live Preview ciblé des titres ATX H1–H6 racine et de l’emphase, typographie partagée | Réalisé (trois tranches) |
 | 7 — Médias | Téléchargement et conservation des fichiers, captures PNG, consultation et réinsertion par vidéo | Réalisé |
 | 8 — Recherche globale | FTS5 transactionnel, notes et métadonnées, API et parcours Web paginés | Réalisé |
-| 9 — Première tranche MCP | Quatre lectures sur services partagés | Implémenté ; activation avec clé API de lecture |
+| 9 — MCP | Consultation et enrichissement via services partagés | Écritures par clé à permissions ; validation en conditions réelles à compléter |
 | A3.1 — Provisionnement déclaratif local | JSON, bootstrap et gestion permanente, adoption explicite, rotation et récupération | Réalisé |
 | A3.2 — Authentification OIDC | Politiques déclaratives, identité externe exacte, sessions communes et réauthentification secondaire | Réalisé |
 | A1 + A2 — Authentification Web | Propriétaire local, sessions persistantes, protection REST et continuité de l’éditeur | Réalisé |
@@ -67,11 +67,7 @@ avec un hôte MCP utilisant un modèle local, les autres transcriptions représe
 client/contexte. Une troncature client
 éventuelle devra être arbitrée avant de changer le contrat.
 
-Suites distinctes, non incluses dans cette livraison :
-
-- extensions des permissions au-delà de la lecture MCP ;
-- déploiement homelab : HTTPS, reverse proxy et exposition réseau ;
-- éventuelles écritures MCP, permissions, confirmations et protection des données utilisateur.
+Les écritures MCP couvrent l’import, l’acquisition des transcriptions, l’ajout de tags et les notes sous contrôle de révision. La revue et les essais avec un agent et Authelia précèdent l’intégration. Le déploiement homelab reste une tranche distincte.
 
 ## 4. Étape 10 — IA intégrée
 

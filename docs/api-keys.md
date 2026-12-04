@@ -2,7 +2,7 @@
 
 Sillage conserve un propriétaire et une bibliothèque uniques. Les clés sont des
 identifiants individuels d'intégration, indépendants des sessions Web et du fournisseur
-OIDC. Leur unique permission `mcp:read` donne accès aux quatre outils existants sur
+OIDC. Le droit de base `mcp:read` donne accès aux quatre lectures sur
 l'ensemble de la bibliothèque. Aucun accès REST ou administratif par clé n'est accepté.
 
 ## Administration Web
@@ -32,9 +32,29 @@ puis révoquer l'ancienne. Il n'existe pas de réaffichage ni de réactivation d
 
 Ces routes exigent une session Web valide et le CSRF pour les mutations. La création
 revérifie la session et ses échéances dans la transaction d'insertion pour empêcher
-une émission tardive après déconnexion. La session courante suffit : cette tranche
-n'ajoute pas de réauthentification renforcée. Une session compromise peut donc émettre
-une clé durable de lecture ; ce choix devra être réexaminé avant les écritures MCP.
+une émission tardive après déconnexion. La session courante suffit pour émettre une clé de lecture. Les clés existantes conservent uniquement ce droit.
+
+### Délégation des écritures
+
+| Permission | Opération |
+| --- | --- |
+| `mcp:video:add` | Import de métadonnées YouTube |
+| `mcp:transcript:ensure` | Réutilisation ou acquisition de la transcription |
+| `mcp:tags:add` | Ajout des tags directs |
+| `mcp:note:create` | Création avec révision attendue 0 |
+| `mcp:note:replace` | Remplacement avec révision attendue positive |
+
+Le bouton « Enrichir la bibliothèque » sélectionne les quatre premiers droits. Le remplacement
+de notes personnelles se choisit séparément. Le formulaire appelle `POST /api/v1/api-keys/confirm`
+avec le nom, l’expiration, les permissions et la méthode choisie. En mode local le propriétaire
+présente son mot de passe. En OIDC le fournisseur reçoit `max_age=0` et le callback exige
+un `auth_time` récent dans le jeton signé (tolérance de 30 secondes). La politique `both` autorise
+les deux méthodes. La session initiale reste ouverte. Le retour chez le fournisseur ne crée aucune clé.
+
+`POST /api/v1/api-keys/issue` reçoit le seul identifiant de confirmation et utilise les paramètres
+figés côté serveur. La demande expire au bout de dix minutes ; son utilisation est unique et liée à
+la session Web. Modifier la demande dans le formulaire annule la confirmation par
+`POST /api/v1/api-keys/cancel-confirmation`. Toutes ces routes exigent session et CSRF.
 
 Les secrets sont générés aléatoirement et seule leur empreinte SHA-256 est persistée.
 Les clés révoquées restent visibles pour faciliter la réconciliation. Aucun secret
@@ -78,7 +98,7 @@ La recette `python3 tests/mcp/vite.py` vérifie ce parcours sur une base jetable
 après `make build`, sur des ports isolés sans arrêter un développement en cours.
 
 La clé voyage uniquement dans `Authorization: Bearer …`, jamais dans une URL.
-Aucun parcours OAuth MCP n'est annoncé. Les [contrats MCP](mcp.md) restent inchangés.
+Aucun parcours OAuth MCP n'est annoncé. Les [contrats MCP](mcp.md) décrivent les opérations disponibles.
 
 ## Autorité et récupération
 

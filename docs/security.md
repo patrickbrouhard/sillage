@@ -228,6 +228,8 @@ CodeMirror, conflits, réponses perdues et plusieurs onglets. Les recettes Docke
 Postman initialisent une identité synthétique par la vraie commande interactive.
 Elles n'ajoutent aucun mode sans authentification au binaire.
 
+L’émission d’une clé MCP d’écriture exige une confirmation de l’identité liée à la session et aux droits choisis. Le [contrat des clés](api-keys.md#délégation-des-écritures) précise les méthodes admises et le contrôle de fraîcheur OIDC.
+
 ## Parcours OIDC
 
 L'adapter OIDC utilise `go-oidc` et `oauth2` : Code + PKCE S256, validation des signatures,
