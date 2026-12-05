@@ -147,6 +147,18 @@ func (s *Service) Login(ctx context.Context, username, password string) (string,
 	return s.issue(ctx, owner.Version)
 }
 
+// ConfirmPassword revérifie le secret local sans remplacer la session du navigateur.
+func (s *Service) ConfirmPassword(ctx context.Context, password string) error {
+	owner, err := s.repository.Owner(ctx)
+	if err != nil {
+		return err
+	}
+	if owner.Authentication.Policy != "local" && owner.Authentication.Policy != "both" || !VerifyPassword(owner.PasswordHash, password) {
+		return ErrCredentials
+	}
+	return nil
+}
+
 func (s *Service) issue(ctx context.Context, version int64) (string, error) {
 	token := rand.Text()
 	now := s.now().UTC()

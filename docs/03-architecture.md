@@ -10,7 +10,7 @@ Documents complémentaires :
 - [Roadmap](05-roadmap.md), [questions ouvertes](06-open-questions.md) et [recette manuelle des lecteurs](07-local-playback-validation.md).
 - [Historique des arbitrages significatifs](history/sillage-decisions-octobre-2026.md).
 
-**Périmètre :** REST, services applicatifs, SQLite, `yt-dlp`, `ffmpeg`/`ffprobe`, stockage local, React, Docker et l’authentification Web locale et OIDC sont implémentés. MCP en lecture seule est activable avec une clé API. L'IA intégrée, le STT et une application desktop restent des perspectives, pas des composants existants.
+**Périmètre :** REST, services applicatifs, SQLite, `yt-dlp`, `ffmpeg`/`ffprobe`, stockage local, React, Docker et l’authentification Web locale et OIDC sont implémentés. MCP expose des lectures et des écritures par clé à permissions. L'IA intégrée, le STT et une application desktop restent des perspectives, pas des composants existants.
 
 **Maintenance :** modifier les sections concernées lorsqu'un contrat évolue, sans ajouter de journal de développement. Les migrations SQL, les types et les routes du code font foi pour les détails d'implémentation ; corriger une divergence documentaire après vérification.
 
@@ -32,7 +32,7 @@ Documents complémentaires :
        SQLite / fichiers   Adapters externes
                            yt-dlp · ffmpeg · ffprobe
 
-   Adapter MCP authentifié (lecture seule) ──► mêmes services applicatifs
+   Adapter MCP authentifié par clé ──► mêmes services applicatifs
    Futur : CLI métier / desktop ──► mêmes services applicatifs
 ```
 
@@ -52,9 +52,9 @@ Une source de travail unique, actuellement la première source YouTube exploitab
 
 Le serveur Go assemble services et adapters au point de composition (`cmd/server`). En développement, Vite sert le frontend et relaie `/api` et `/mcp` vers Go en conservant Host et Origin. En production, le serveur Go sert le frontend compilé et l'API ; le navigateur ne lit directement ni SQLite ni `data/`.
 
-L’adapter `internal/adapter/mcp` expose quatre lectures avec une clé Bearer obligatoire.
+L’adapter `internal/adapter/mcp` expose les opérations autorisées par la clé Bearer.
 Il partage les services applicatifs REST, via des interfaces restreintes
-aux lectures locales ; `cmd/server` l’assemble lorsque MCP est activé.
+à chaque cas d’usage ; `cmd/server` l’assemble lorsque MCP est activé.
 SDK officiel, DTO, validation des sorties et protections HTTP restent dans l’adapter
 et la composition. Les lots sont refusés avant tout service applicatif.
 Le transport Streamable HTTP stateless, ses limites et ses contrats sont définis dans
@@ -107,6 +107,9 @@ Le navigateur dispose d'une session locale d'édition ; elle n'est pas l'autorit
 
 - **`Get`** : lecture strictement locale de la transcription référencée et de son snapshot JSON3 ; aucune requête YouTube.
 - **`Fetch`** : acquisition explicite de la caption sélectionnée, normalisation du contenu, publication d'un nouveau snapshot et mise à jour de l'identité persistée `(video_source_id, language, provenance)`.
+- **`Ensure`** : réutilisation d’une acquisition locale lisible ou, en l’absence d’acquisition, appel au même traitement distant que `Fetch`. Une erreur de lecture du snapshot est transmise au client.
+
+Le POST REST (`Fetch`) et l’outil MCP `ensure_transcript` (`Ensure`) réservent la même source avant la vérification du snapshot ou l’accès au fournisseur. Une demande concurrente sur cette source reçoit immédiatement HTTP 409 `transcript_busy` en REST ou l’erreur d’outil `busy` en MCP. Les lectures locales restent possibles pendant l’acquisition.
 
 Le port de provider retourne un contenu normalisé et les octets source opaques ; la connaissance de JSON3 et des formats `yt-dlp` reste dans l'adapter. La langue audio de la source ne doit jamais être déduite de la caption. La sélection originale est une préférence explicite, **pas une garantie** d'identité avec la piste audio.
 
@@ -266,7 +269,7 @@ pas un instantané entre requêtes concurrentes. Le transport distingue vidéo a
 
 Les [clés API](api-keys.md) possèdent un service indépendant des sessions, une
 persistance SQLite et une administration Web protégée par session/CSRF. Seul MCP
-accepte leur permission `mcp:read`.
+accepte ces clés et contrôle les permissions de chaque opération.
 
 ### 6.1 Conventions
 
@@ -290,7 +293,7 @@ L'API `/api/v1` est construite avec `net/http` et Chi. Les handlers sont minces,
 - Erreurs métier transformées en **statuts et codes publics stables**. Un `stderr`, un chemin hôte ou une exception technique ne fait jamais partie du corps public.
 - Les listes renvoient leurs enveloppes (`{"videos": [...]}`, `{"tags": [...]}`, etc.), les éléments et associations leur ordre déterministe ; les champs facultatifs sont représentés selon le contrat REST existant.
 - Les acquisitions synchrones sont bornées par `SILLAGE_POST_TIMEOUT` et annulées avec le contexte HTTP ; les travaux asynchrones ont leur propre contexte serveur.
-- La frontière HTTP exige une session Web pour toutes les données privées et un jeton CSRF pour les mutations. Le shell statique et les points d’entrée de connexion sont publics. Voir [Sécurité](security.md).
+- La frontière REST exige une session Web pour les données privées et un jeton CSRF pour les mutations. Le shell statique et les points d’entrée de connexion sont publics. Voir [Sécurité](security.md).
 
 Les limites chiffrées et exemples de payloads en vigueur sont également documentés dans le [README](../README.md). Ne pas changer un code REST pour simplifier la documentation.
 

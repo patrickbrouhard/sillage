@@ -2,6 +2,9 @@ package transcript
 
 import "errors"
 
+// ErrAcquisitionBusy signale une acquisition déjà en cours pour cette source.
+var ErrAcquisitionBusy = errors.New("transcript acquisition busy")
+
 // ErrNotFound indique qu'aucune acquisition de la politique actuelle n'existe.
 var ErrNotFound = errors.New("transcript not found")
 

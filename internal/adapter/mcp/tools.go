@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/patrickbrouhard/sillage/internal/jsontext"
 	"github.com/patrickbrouhard/sillage/internal/note"
 	"github.com/patrickbrouhard/sillage/internal/search"
 	"github.com/patrickbrouhard/sillage/internal/transcript"
@@ -113,7 +114,7 @@ func (h *Handler) addTools(server *sdk.Server, readers Readers) {
 			}, err
 		})
 	register(server, h, "get_transcript",
-		"Read the latest local acquisition selected by the current service policy for this video's explicit source; never fetch remotely or fall back to another source. format defaults to text (PlainText); timed returns original ordered {start_ms,text} fragments, including whitespace, equal or non-increasing timestamps. Milliseconds; UTC RFC 3339 dates. complete means all stored elements, not complete/accurate audio coverage. Captions may differ from audio language; source timelines need not be synchronized; transcript_id is not an immutable version ID. No pagination or truncation."+dataWarning,
+		"Read the latest local acquisition selected by the current service policy for this video's explicit source; never fetch remotely or fall back to another source. format defaults to text (PlainText); timed returns original ordered {start_ms,text} fragments, including whitespace, equal or non-increasing timestamps. Use timed for Markdown timestamps and exact transcript quotations. Milliseconds; UTC RFC 3339 dates. complete means all stored elements, not complete/accurate audio coverage. Captions may differ from audio language; source timelines need not be synchronized; transcript_id is not an immutable version ID. No pagination or truncation."+dataWarning,
 		func(schema *jsonschema.Schema) {
 			positiveIDs(schema)
 			schema.Properties["format"].Enum = []any{"text", "timed"}
@@ -172,10 +173,12 @@ func register[In, Out any](
 	name, description string,
 	refine func(*jsonschema.Schema),
 	read func(context.Context, In) (Out, error),
+	restrictCatalog ...func(*jsonschema.Schema),
 ) {
 	// La permission mcp:read est limitée au catalogue explicite des quatre lectures.
 	// Ajouter un outil impose une décision d'autorisation, jamais une extension implicite.
-	if !knownTool(name) {
+	effects, known := effectsByName[name]
+	if !known {
 		panic("tool has no approved MCP permission")
 	}
 	input, err := jsonschema.For[In](nil)
@@ -184,6 +187,15 @@ func register[In, Out any](
 	}
 	input.AdditionalProperties = &jsonschema.Schema{Not: &jsonschema.Schema{}}
 	refine(input)
+	// La validation commune précède l'autorisation métier. Seule la copie publiée
+	// restreint les valeurs suggérées au client selon les droits de sa clé.
+	advertised := input
+	if len(restrictCatalog) > 0 {
+		advertised = input.CloneSchemas()
+		for _, restrict := range restrictCatalog {
+			restrict(advertised)
+		}
+	}
 	resolved, err := input.Resolve(&jsonschema.ResolveOptions{ValidateDefaults: true})
 	if err != nil {
 		panic(err)
@@ -200,23 +212,23 @@ func register[In, Out any](
 	server.AddTool(&sdk.Tool{
 		Name:         name,
 		Description:  description,
-		InputSchema:  input,
+		InputSchema:  advertised,
 		OutputSchema: output,
 		Annotations: &sdk.ToolAnnotations{
-			ReadOnlyHint:    true,
-			IdempotentHint:  true,
-			DestructiveHint: ptr(false),
-			OpenWorldHint:   ptr(false),
+			ReadOnlyHint:    effects.readOnly,
+			IdempotentHint:  effects.idempotent,
+			DestructiveHint: ptr(effects.destructive),
+			OpenWorldHint:   ptr(effects.remote),
 		},
 	}, func(ctx context.Context, req *sdk.CallToolRequest) (result *sdk.CallToolResult, protocolError error) {
 		defer func() {
 			if recover() != nil {
-				result = failure("internal_error", "Local read failed.")
+				result = failure("internal_error", "Tool execution failed.")
 			}
 		}()
 		fail := func(c, message string) (*sdk.CallToolResult, error) { return failure(c, message), nil }
 		var value any
-		if !utf8.Valid(req.Params.Arguments) || json.Unmarshal(req.Params.Arguments, &value) != nil {
+		if !utf8.Valid(req.Params.Arguments) || json.Unmarshal(req.Params.Arguments, &value) != nil || !jsontext.ValidEscapes(req.Params.Arguments) {
 			return fail("invalid_arguments", "Arguments must match the tool input schema.")
 		}
 		if _, ok := value.(map[string]any); !ok {
@@ -241,6 +253,18 @@ func register[In, Out any](
 		if err != nil || json.Unmarshal(data, &in) != nil {
 			return fail("invalid_arguments", "Arguments must match the tool input schema.")
 		}
+		if effects.remote {
+			select {
+			case h.acquisitions <- struct{}{}:
+				defer func() { <-h.acquisitions }()
+			default:
+				return failure("busy", "Acquisitions busy; retry later."), nil
+			}
+			if !h.acquisitionRate.Allow() {
+				return failure("busy", "Acquisition rate exceeded; retry later."), nil
+			}
+		}
+
 		out, err := read(ctx, in)
 		if ctx.Err() != nil {
 			err = ctx.Err()
@@ -258,7 +282,7 @@ func register[In, Out any](
 		}
 		data, err = json.Marshal(out)
 		if err != nil || validateOutput(data, outputResolved) != nil {
-			return fail("internal_error", "Local read failed.")
+			return fail("internal_error", "Tool execution failed.")
 		}
 		result = contentResult(data)
 		if ctx.Err() != nil {
@@ -320,16 +344,34 @@ func tooLarge(limit, size int, lowerBound bool) *sdk.CallToolResult {
 
 func publicError(err error) (string, string) {
 	switch {
+	case errors.Is(err, errNoteCreateDenied):
+		return "permission_denied", "This key cannot create notes. Creation requires mcp:note:create."
+	case errors.Is(err, errNoteReplaceDenied):
+		return "permission_denied", "This key cannot replace existing notes. Replacement requires mcp:note:replace."
 	case errors.Is(err, context.DeadlineExceeded):
-		return "deadline_exceeded", "Local read exceeded its deadline."
+		return "deadline_exceeded", "Tool deadline exceeded. Reconcile any write before retrying."
 	case errors.Is(err, context.Canceled):
-		return "canceled", "Local read was canceled."
+		return "canceled", "Tool canceled. Reconcile any write before retrying."
 	case errors.Is(err, video.ErrInvalidInput), errors.Is(err, search.ErrInvalidInput):
 		return "invalid_arguments", "Arguments must match the tool input schema and service limits."
 	case errors.Is(err, video.ErrVideoNotFound):
 		return "video_not_found", "Video does not exist."
 	case errors.Is(err, video.ErrVideoSourceNotFound):
 		return "source_not_found", "Source does not exist or does not belong to this video."
+	case errors.Is(err, note.ErrConflict):
+		return "note_conflict", "Read the note and reconcile its contents before saving."
+	case errors.Is(err, transcript.ErrAcquisitionBusy), errors.Is(err, video.ErrBusy):
+		return "busy", "The source or video is busy; retry later."
+	case errors.Is(err, transcript.ErrNotAvailable):
+		return "transcript_not_available", "Original captions unavailable."
+	case errors.Is(err, transcript.ErrSelectionAmbiguous):
+		return "transcript_selection_ambiguous", "Original track selection ambiguous."
+	case errors.Is(err, transcript.ErrFetchFailed):
+		return "transcript_fetch_failed", "Caption acquisition failed."
+	case errors.Is(err, video.ErrMetadataFetchFailed):
+		return "metadata_fetch_failed", "Metadata acquisition failed."
+	case errors.Is(err, video.ErrMetadataProviderUnavailable):
+		return "metadata_provider_unavailable", "Metadata provider unavailable."
 	case errors.Is(err, note.ErrNotFound):
 		return "note_not_found", "No note is stored for this video."
 	case errors.Is(err, transcript.ErrNotFound):
@@ -337,6 +379,6 @@ func publicError(err error) (string, string) {
 	case errors.Is(err, transcript.ErrReadFailed):
 		return "transcript_read_failed", "The stored local transcript could not be read. No acquisition was attempted."
 	default:
-		return "internal_error", "Local read failed."
+		return "internal_error", "Tool execution failed."
 	}
 }

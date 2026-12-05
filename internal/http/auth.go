@@ -117,7 +117,8 @@ func (h *AuthHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			authError(w, r, 401, "authentication_required")
 			return
 		}
-		if err := h.keys.Check(ctx, parts[1]); err != nil {
+		key, err := h.keys.Lookup(ctx, parts[1])
+		if err != nil {
 			if errors.Is(err, auth.ErrAPIKey) {
 				w.Header().Set("WWW-Authenticate", "Bearer")
 				authError(w, r, 401, "authentication_required")
@@ -126,7 +127,7 @@ func (h *AuthHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			return
 		}
-		h.next.ServeHTTP(w, r)
+		h.next.ServeHTTP(w, r.WithContext(auth.WithAPIKey(r.Context(), key)))
 		return
 	}
 	if r.URL.Path == "/api/v1/auth/oidc/callback" && r.Method == http.MethodGet {
@@ -373,6 +374,12 @@ func (h *AuthHandler) serveKeys(w http.ResponseWriter, r *http.Request, sessionH
 	path := r.URL.Path
 	var err error
 	switch {
+	case path == "/api/v1/api-keys/confirm" && r.Method == http.MethodPost:
+		h.confirmKey(w, r)
+		return
+	case (path == "/api/v1/api-keys/issue" || path == "/api/v1/api-keys/cancel-confirmation") && r.Method == http.MethodPost:
+		h.issueConfirmedKey(w, r, sessionHash)
+		return
 	case path == "/api/v1/api-keys" && r.Method == http.MethodGet:
 		var keys []auth.APIKey
 		keys, err = h.keys.List(r.Context())

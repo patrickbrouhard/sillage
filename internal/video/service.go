@@ -42,7 +42,7 @@ func (s *Service) AddVideo(ctx context.Context, url string) (AddVideoResult, err
 	existing, err := s.repository.FindBySource(ctx, source.Provider, source.ExternalID)
 	if err == nil {
 		logging.From(ctx).InfoContext(ctx, "Video reused", "event", "video.reused", "video_id", existing.ID)
-		return AddVideoResult{Video: existing}, nil
+		return importedSource(existing, source, false)
 	}
 	if !errors.Is(err, ErrVideoNotFound) {
 		return AddVideoResult{}, fmt.Errorf("find video source: %w", err)
@@ -58,19 +58,30 @@ func (s *Service) AddVideo(ctx context.Context, url string) (AddVideoResult, err
 			return AddVideoResult{}, fmt.Errorf("find concurrently created video: %w", err)
 		}
 		logging.From(ctx).InfoContext(ctx, "Video reused", "event", "video.reused", "video_id", existing.ID)
-		return AddVideoResult{Video: existing}, nil
+		return importedSource(existing, source, false)
 	}
 	if err != nil {
 		return AddVideoResult{}, fmt.Errorf("create video: %w", err)
 	}
 	logging.From(ctx).InfoContext(ctx, "Video added", "event", "video.added", "video_id", created.ID)
-	return AddVideoResult{Video: created, Created: true}, nil
+	return importedSource(created, source, true)
+}
+
+// importedSource retrouve la source demandée dans une vidéo éventuellement multisource.
+func importedSource(v Video, imported VideoSource, created bool) (AddVideoResult, error) {
+	for _, s := range v.Sources {
+		if s.Provider == imported.Provider && s.ExternalID == imported.ExternalID {
+			return AddVideoResult{Video: v, SourceID: s.ID, Created: created}, nil
+		}
+	}
+	return AddVideoResult{}, errors.New("imported source missing from video")
 }
 
 // AddVideoResult indique si cet appel a créé la vidéo ou retrouvé une vidéo existante.
 type AddVideoResult struct {
-	Video   Video
-	Created bool
+	Video    Video
+	SourceID VideoSourceID
+	Created  bool
 }
 
 // GetVideo retourne une vidéo et toutes ses sources, ou ErrVideoNotFound.

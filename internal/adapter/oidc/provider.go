@@ -99,6 +99,16 @@ func (p *Provider) AuthorizationURL(ctx context.Context, state, nonce, verifier 
 // Verify échange le code et vérifie signature, issuer, audience, échéance, nonce et sujet exact.
 // L'appelant doit auparavant consommer atomiquement une transaction liée au navigateur et vérifier state.
 func (p *Provider) Verify(ctx context.Context, code, nonce, verifier string) error {
+	return p.verify(ctx, code, nonce, verifier, time.Time{})
+}
+
+// VerifyFresh exige une authentification active depuis le début de la confirmation.
+func (p *Provider) VerifyFresh(ctx context.Context, code, nonce, verifier string, started time.Time) error {
+	return p.verify(ctx, code, nonce, verifier, started)
+}
+
+// verify partage tous les contrôles du jeton entre connexion et confirmation.
+func (p *Provider) verify(ctx context.Context, code, nonce, verifier string, started time.Time) error {
 	if code == "" || nonce == "" || len(verifier) < 43 || len(verifier) > 128 {
 		return ErrAuthentication
 	}
@@ -130,10 +140,18 @@ func (p *Provider) Verify(ctx context.Context, code, nonce, verifier string) err
 	}
 	// azp identifie le client autorisé lorsque le jeton porte plusieurs audiences.
 	var claims struct {
+		AuthTime        int64  `json:"auth_time"`
 		AuthorizedParty string `json:"azp"`
 	}
 	if identity.Claims(&claims) != nil || (claims.AuthorizedParty != "" && claims.AuthorizedParty != p.config.ClientID) || (len(identity.Audience) > 1 && claims.AuthorizedParty != p.config.ClientID) {
 		return ErrAuthentication
+	}
+	if !started.IsZero() {
+		// L'horloge de l'IdP peut différer légèrement de celle de Sillage.
+		authenticated := time.Unix(claims.AuthTime, 0)
+		if claims.AuthTime <= 0 || authenticated.Before(started.Add(-30*time.Second)) || authenticated.After(time.Now().Add(30*time.Second)) {
+			return ErrAuthentication
+		}
 	}
 	return nil
 }

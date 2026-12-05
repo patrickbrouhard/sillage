@@ -100,3 +100,15 @@ ses certificats. Aucun certificat n'a besoin d'être désinstallé de Windows ou
 
 Références : [TLS natif Authelia](https://www.authelia.com/configuration/miscellaneous/server/),
 [cookies de session](https://www.authelia.com/configuration/session/introduction/).
+
+## Confirmation d’une clé MCP d’écriture
+
+Depuis une session OIDC déjà ouverte, sélectionner « Enrichissement » dans les
+paramètres des clés API, puis confirmer l’identité. Authelia doit redemander une authentification
+active. Après son retour, le navigateur affiche la confirmation ; la session et le formulaire
+d’origine permettent d’émettre la clé une seule fois. Vérifier que la clé donne accès à la création
+de note et que son remplacement reste refusé.
+
+Recommencer et modifier la demande avant l’émission, puis vérifier que les nouveaux droits
+nécessitent une nouvelle preuve. Recommencer en fermant la session Sillage pendant l’aller-retour
+chez Authelia et vérifier qu’aucune clé n’apparaît après reconnexion.

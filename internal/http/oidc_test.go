@@ -8,7 +8,9 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/patrickbrouhard/sillage/internal/adapter/sqlite"
 	"github.com/patrickbrouhard/sillage/internal/auth"
@@ -35,6 +37,14 @@ func (s *externalStub) Verify(context.Context, string, string, string) error {
 	return nil
 }
 
+// VerifyFresh simule un fournisseur qui a authentifié le propriétaire pour la demande.
+func (s *externalStub) VerifyFresh(ctx context.Context, code, nonce, verifier string, started time.Time) error {
+	if started.IsZero() {
+		return errors.New("missing start")
+	}
+	return s.Verify(ctx, code, nonce, verifier)
+}
+
 func TestOIDCTransactionsAndLogout(t *testing.T) {
 	ctx := context.Background()
 	db, err := sqlite.Open(ctx, filepath.Join(t.TempDir(), "test.db"))
@@ -51,9 +61,11 @@ func TestOIDCTransactionsAndLogout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	handler = api.WithAPIKeys(handler, auth.NewAPIKeys(sqlite.NewAuthRepository(db)), true)
 	cookies := map[string]*http.Cookie{}
-	request := func(method, path, csrf string, sendCookies bool) *httptest.ResponseRecorder {
-		r := httptest.NewRequest(method, "https://sillage.test"+path, nil)
+	request := func(method, path, csrf string, sendCookies bool, body ...string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, "https://sillage.test"+path, strings.NewReader(strings.Join(body, "")))
+		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("X-CSRF-Token", csrf)
 		if sendCookies {
 			for _, c := range cookies {
@@ -116,6 +128,38 @@ func TestOIDCTransactionsAndLogout(t *testing.T) {
 	if w := request("GET", callback, "", true); w.Code != 400 {
 		t.Fatal("replay accepted")
 	}
+	// L'émission OIDC doit conserver le cookie de session, même après le retour du fournisseur.
+	csrf := session()
+	draft := request("POST", "/api/v1/api-keys/confirm", csrf, true, `{"name":"agent","method":"oidc","permissions":["mcp:note:create"]}`)
+	if draft.Code != 200 {
+		t.Fatal("draft", draft.Code)
+	}
+	absorb(draft)
+	var pending struct {
+		URL          string
+		Confirmation string
+	}
+	if err := json.Unmarshal(draft.Body.Bytes(), &pending); err != nil {
+		t.Fatal(err)
+	}
+	target, err := url.Parse(pending.URL)
+	if err != nil || target.Query().Get("max_age") != "0" {
+		t.Fatal("fresh login not requested")
+	}
+	issue := func() int {
+		return request("POST", "/api/v1/api-keys/issue", csrf, true, `{"confirmation":"`+pending.Confirmation+`"}`).Code
+	}
+	if issue() != 403 {
+		t.Fatal("premature issue")
+	}
+	w = request("GET", "/api/v1/auth/oidc/callback?code=code&state="+url.QueryEscape(target.Query().Get("state")), "", true)
+	if w.Code != 200 {
+		t.Fatal("confirm callback", w.Code)
+	}
+	absorb(w)
+	if session() != csrf || issue() != 201 || issue() != 403 {
+		t.Fatal("OIDC confirmation or replay")
+	}
 	// Une panne du fournisseur ne touche pas la session déjà établie, même avec un nouvel handler.
 	external.failed = true
 	restarted, err := api.WithAuthentication(http.NotFoundHandler(), service, "https://sillage.test", external)
@@ -142,7 +186,7 @@ func TestOIDCTransactionsAndLogout(t *testing.T) {
 	done := make(chan *httptest.ResponseRecorder)
 	go func() { done <- request("GET", callback, "", true) }()
 	<-external.entered
-	csrf := session()
+	csrf = session()
 	w = request("POST", "/api/v1/auth/logout", csrf, true)
 	if w.Code != 204 {
 		t.Fatalf("logout %d", w.Code)

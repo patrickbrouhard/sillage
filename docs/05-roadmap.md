@@ -19,10 +19,8 @@ Elle n'introduit ni corbeille ni nettoyage général des orphelins.
 
 Les dernières tranches ont également apporté la lecture locale, la journalisation structurée et la réorganisation de la fiche vidéo (navigation, en-tête, onglets, panneaux et surfaces de lecture).
 
-**La recherche globale FTS5 (étape 8) et la première tranche MCP locale en lecture seule
-sont implémentées.** Les essais MCP avec agents et transcriptions représentatives restent
-à compléter, notamment avec un modèle local. L’IA intégrée reste une direction future,
-sans calendrier arrêté.
+La recherche globale FTS5 est disponible. Les agents MCP peuvent consulter et enrichir la bibliothèque selon les droits de leur clé.
+L’IA intégrée reste une direction future, sans calendrier arrêté.
 
 ### Jalons réalisés
 
@@ -39,7 +37,7 @@ sans calendrier arrêté.
 | UX 2 — Confort de l'éditeur | Barre de sélection Markdown et création de lien ; Live Preview ciblé des titres ATX H1–H6 racine et de l’emphase, typographie partagée | Réalisé (trois tranches) |
 | 7 — Médias | Téléchargement et conservation des fichiers, captures PNG, consultation et réinsertion par vidéo | Réalisé |
 | 8 — Recherche globale | FTS5 transactionnel, notes et métadonnées, API et parcours Web paginés | Réalisé |
-| 9 — Première tranche MCP | Quatre lectures sur services partagés | Implémenté ; activation avec clé API de lecture |
+| 9 — MCP | Consultation et enrichissement via services partagés | Écritures par clé à permissions ; validation en conditions réelles à compléter |
 | A3.1 — Provisionnement déclaratif local | JSON, bootstrap et gestion permanente, adoption explicite, rotation et récupération | Réalisé |
 | A3.2 — Authentification OIDC | Politiques déclaratives, identité externe exacte, sessions communes et réauthentification secondaire | Réalisé |
 | A1 + A2 — Authentification Web | Propriétaire local, sessions persistantes, protection REST et continuité de l’éditeur | Réalisé |
@@ -57,9 +55,7 @@ Les contrats actuels figurent dans [Product & UX](01-product-and-ux.md), [Archit
 
 ## 3. Étape 9 — MCP
 
-La première tranche expose `search_videos`, `get_video`, `get_transcript` et `get_note`
-dans l’adapter conservé, sans accès direct des agents à SQLite ou aux outils externes.
-Son activation dans le serveur distribué exige une clé API administrée depuis le Web. Les contrats et la recette reproductible vivent dans [MCP](mcp.md).
+Les quatre outils de lecture sont communs à toutes les clés. Selon les droits délégués, un agent peut aussi importer une vidéo, acquérir une transcription, ajouter des tags et créer ou remplacer une note sous contrôle de révision. Le propriétaire administre les clés depuis le Web et confirme son identité pour déléguer des écritures. [Contrats MCP](mcp.md) · [Clés API](api-keys.md)
 
 Des parcours réels Codex sur corpus synthétiques et captions publiques préparées, ainsi
 qu’un déploiement Docker isolé, ont été vérifiés. Restent les essais
@@ -67,11 +63,7 @@ avec un hôte MCP utilisant un modèle local, les autres transcriptions représe
 client/contexte. Une troncature client
 éventuelle devra être arbitrée avant de changer le contrat.
 
-Suites distinctes, non incluses dans cette livraison :
-
-- extensions des permissions au-delà de la lecture MCP ;
-- déploiement homelab : HTTPS, reverse proxy et exposition réseau ;
-- éventuelles écritures MCP, permissions, confirmations et protection des données utilisateur.
+La validation de bout en bout de l’enrichissement avec un agent et de la confirmation d’identité avec Authelia reste à compléter. Le déploiement homelab constitue une tranche distincte. [Recette avec un agent](../tests/mcp/README.md#recette-denrichissement-avec-un-agent) · [Recette Authelia](../tests/manual/oidc/README.md#confirmation-dune-clé-mcp-décriture)
 
 ## 4. Étape 10 — IA intégrée
 

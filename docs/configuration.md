@@ -129,7 +129,7 @@ du démarrage n'annule pas une migration ou une rotation déjà validée.
 Définir `SILLAGE_CONFIG_FILE` avec le chemin du JSON puis lancer le binaire habituel.
 La base reste `data/sillage.db`, relativement au répertoire courant. Aucun secret ne
 doit être passé dans les arguments CLI. Les réglages d'origine et d'écoute restent ceux
-du [README](../README.md#configuration).
+de la section [Variables du serveur](../README.md#variables-du-serveur).
 
 ## Reprise d'une installation A1 + A2
 

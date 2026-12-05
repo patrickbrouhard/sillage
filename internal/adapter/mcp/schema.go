@@ -22,6 +22,8 @@ func constrainOutput(schema *jsonschema.Schema) {
 			property.Items.Minimum = ptr(1.0)
 		case "start_ms", "duration_ms", "total":
 			property.Minimum = ptr(0.0)
+		case "status":
+			property.Enum = []any{"already_available", "fetched"}
 		case "revision":
 			property.Minimum = ptr(1.0)
 		case "page":

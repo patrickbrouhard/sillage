@@ -313,7 +313,7 @@ Les contrats REST existants sont implémentés et décrits dans la documentation
 - Filtres supplémentaires et combinaisons de filtres.
 - Tri configurable.
 - Extension de la recherche textuelle et filtres avancés.
-- Permissions des futures intégrations ; l’authentification Web locale et la protection REST sont définies dans [Sécurité](security.md).
+- Quels clients justifieraient à l’avenir un accès d’intégration à REST ? Aujourd’hui REST exige une session Web et les clés d’intégration sont réservées à MCP. [Sécurité](security.md)
 - Contrats supplémentaires pour les futures annotations, clips, imports et fonctions de gestion.
 
 Éviter d'introduire une infrastructure générique avant qu'un cas d'usage concret ne la nécessite.
@@ -333,13 +333,9 @@ Restent à étudier :
 
 ## 6. MCP
 
-La première tranche de quatre lectures locales et son transport sont définis dans
-[MCP](mcp.md). Les futurs arbitrages concernent :
+Le catalogue de lecture et d’enrichissement, les permissions et la confirmation des clés d’écriture sont définis dans [MCP](mcp.md) et [Clés API](api-keys.md). Les questions ouvertes portent sur l’exploitation et les extensions du transport.
 
-- Quels besoins justifieront des permissions supplémentaires aux [clés MCP de lecture](api-keys.md) ?
 - Quelle configuration HTTPS et reverse proxy documenter pour le déploiement homelab ?
-- Quelles écritures MCP apportent une valeur suffisante, avec quelles confirmations,
-  préconditions de révision et garanties de conservation ?
 - Si des clients tronquent les transcriptions représentatives, faut-il agir sur leur
   configuration, les plafonds ou un futur contrat de lecture de contenus longs ?
 - Quels besoins concrets justifieraient resources, opérations longues ou autres capacités

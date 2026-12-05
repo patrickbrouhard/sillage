@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/patrickbrouhard/sillage/internal/http/requestlog"
@@ -16,7 +17,16 @@ type ExternalIdentity interface {
 	Verify(context.Context, string, string, string) error
 }
 
+type keyDraft struct {
+	Name        string     `json:"name"`
+	Expires     *time.Time `json:"expires_at"`
+	Permissions []string   `json:"permissions"`
+}
+
 type oidcFlow struct {
+	draft      *keyDraft
+	started    time.Time
+	confirmed  bool
 	previous   string
 	browser    string
 	nonce      string
@@ -36,6 +46,11 @@ func (h *AuthHandler) browserCookie() string {
 
 // oidcStart exige le CSRF habituel et lie une transaction courte au navigateur.
 func (h *AuthHandler) oidcStart(w http.ResponseWriter, r *http.Request) {
+	h.startExternal(w, r, nil)
+}
+
+// startExternal lie le flux au navigateur et, pour une clé, aux droits à confirmer.
+func (h *AuthHandler) startExternal(w http.ResponseWriter, r *http.Request, draft *keyDraft) {
 	if h.oidc == nil || !h.limiter.Allow() {
 		authError(w, r, 503, "oidc_unavailable")
 		return
@@ -50,7 +65,7 @@ func (h *AuthHandler) oidcStart(w http.ResponseWriter, r *http.Request) {
 		browser = rand.Text()
 	}
 	flow := &oidcFlow{
-		browser:    browser,
+		browser: browser, draft: draft, started: time.Now(),
 		previous:   cookieValue(r, h.cookieName),
 		nonce:      rand.Text(),
 		verifier:   oauth2.GenerateVerifier(),
@@ -82,6 +97,18 @@ func (h *AuthHandler) oidcStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.setCookie(w, h.browserCookie(), browser, time.Now().Add(24*time.Hour), 86400)
+	if draft != nil {
+		u, err := url.Parse(target)
+		if err != nil {
+			authError(w, r, 503, "oidc_unavailable")
+			return
+		}
+		q := u.Query()
+		q.Set("max_age", "0")
+		u.RawQuery = q.Encode()
+		authJSON(w, map[string]string{"url": u.String(), "confirmation": state})
+		return
+	}
 	authJSON(w, map[string]string{"url": target})
 }
 
@@ -106,12 +133,37 @@ func (h *AuthHandler) oidcCallback(w http.ResponseWriter, r *http.Request) {
 	h.flowMu.Unlock()
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	err := h.oidc.Verify(ctx, query.Get("code"), flow.nonce, flow.verifier)
+	var err error
+	if flow.draft != nil {
+		fresh, ok := h.oidc.(interface {
+			VerifyFresh(context.Context, string, string, string, time.Time) error
+		})
+		if !ok || flow.previous != cookieValue(r, h.cookieName) {
+			authError(w, r, 403, "confirmation_failed")
+			return
+		}
+		err = fresh.VerifyFresh(ctx, query.Get("code"), flow.nonce, flow.verifier, flow.started)
+	} else {
+		err = h.oidc.Verify(ctx, query.Get("code"), flow.nonce, flow.verifier)
+	}
 	h.flowMu.Lock()
 	defer h.flowMu.Unlock()
 	if err != nil || h.flows[state] != flow || time.Now().After(flow.expires) {
 		delete(h.flows, state)
 		authError(w, r, 400, "oidc_failed")
+		return
+	}
+	if flow.draft != nil {
+		if _, err := h.service.Inspect(ctx, flow.previous); err != nil {
+			delete(h.flows, state)
+			authError(w, r, 403, "confirmation_failed")
+			return
+		}
+		flow.confirmed = true
+		flow.verifier = ""
+		flow.nonce = ""
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte("Identité confirmée. Revenez dans Sillage pour émettre la clé."))
 		return
 	}
 	token, err := h.service.CompleteExternal(ctx, flow.generation)
