@@ -162,9 +162,14 @@ func TestAddVideoConcurrentCreation(t *testing.T) {
 	release := make(chan struct{})
 	results := make(chan video.AddVideoResult, 2)
 	failures := make(chan error, 2)
-	for _, db := range []*sql.DB{db1, db2} {
+	for i, db := range []*sql.DB{db1, db2} {
 		repo := &racingRepository{VideoRepository: NewVideoRepository(db), arrived: arrived, release: release}
-		service := video.NewService(repo, fixedProvider{source: sampleVideo("same").Sources[0]})
+		source := sampleVideo("same").Sources[0]
+		source.Chapters = video.ChapterSet{
+			Status: video.ChaptersAvailable,
+			Items:  []video.Chapter{{StartMS: int64(i) * 1000}},
+		}
+		service := video.NewService(repo, fixedProvider{source: source})
 		go func() {
 			got, err := service.AddVideo(ctx, "https://youtu.be/same")
 			results <- got

@@ -94,7 +94,7 @@ func (h *VideoHandler) Add(w http.ResponseWriter, r *http.Request) {
 		status = http.StatusCreated
 		w.Header().Set("Location", "/api/v1/videos/"+strconv.FormatInt(int64(result.Video.ID), 10))
 	}
-	writeJSON(w, r, status, toVideoResponse(result.Video))
+	writeJSON(w, r, status, toVideoResponse(result.Video, true))
 }
 
 // Get retourne une vidéo identifiée par un entier strictement positif.
@@ -109,7 +109,7 @@ func (h *VideoHandler) Get(w http.ResponseWriter, r *http.Request) {
 		respondError(w, r, err)
 		return
 	}
-	writeJSON(w, r, http.StatusOK, toVideoResponse(v))
+	writeJSON(w, r, http.StatusOK, toVideoResponse(v, true))
 }
 
 // List retourne toutes les vidéos dans l'enveloppe de bibliothèque.
@@ -139,7 +139,7 @@ func (h *VideoHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 	response := videoListResponse{Videos: make([]videoResponse, 0, len(videos))}
 	for _, v := range videos {
-		response.Videos = append(response.Videos, toVideoResponse(v))
+		response.Videos = append(response.Videos, toVideoResponse(v, false))
 	}
 	writeJSON(w, r, http.StatusOK, response)
 }

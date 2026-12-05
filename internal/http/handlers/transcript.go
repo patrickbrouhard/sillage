@@ -35,7 +35,7 @@ func NewTranscriptHandler(service TranscriptService, timeout time.Duration) *Tra
 
 // Fetch accepte une commande sans corps et retourne toujours 200 après publication.
 func (h *TranscriptHandler) Fetch(w http.ResponseWriter, r *http.Request) {
-	videoID, sourceID, ok := transcriptIDs(w, r)
+	videoID, sourceID, ok := videoSourceIDs(w, r)
 	if !ok {
 		return
 	}
@@ -57,7 +57,7 @@ func (h *TranscriptHandler) Fetch(w http.ResponseWriter, r *http.Request) {
 
 // Get restitue exclusivement le contenu local sélectionné par le service.
 func (h *TranscriptHandler) Get(w http.ResponseWriter, r *http.Request) {
-	videoID, sourceID, ok := transcriptIDs(w, r)
+	videoID, sourceID, ok := videoSourceIDs(w, r)
 	if !ok {
 		return
 	}
@@ -69,8 +69,8 @@ func (h *TranscriptHandler) Get(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, r, http.StatusOK, toTranscriptResponse(result))
 }
 
-// transcriptIDs rejette les identifiants invalides avant d'appeler le service.
-func transcriptIDs(w http.ResponseWriter, r *http.Request) (video.VideoID, video.VideoSourceID, bool) {
+// videoSourceIDs rejette les identifiants invalides avant d'appeler le service.
+func videoSourceIDs(w http.ResponseWriter, r *http.Request) (video.VideoID, video.VideoSourceID, bool) {
 	videoID, videoErr := strconv.ParseInt(chi.URLParam(r, "video_id"), 10, 64)
 	sourceID, sourceErr := strconv.ParseInt(chi.URLParam(r, "source_id"), 10, 64)
 	if videoErr != nil || sourceErr != nil || videoID <= 0 || sourceID <= 0 {

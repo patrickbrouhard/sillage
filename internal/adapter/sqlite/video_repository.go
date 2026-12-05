@@ -117,6 +117,11 @@ func (r *VideoRepository) Create(ctx context.Context, v video.Video) (video.Vide
 		}
 		source.ID = video.VideoSourceID(sourceID)
 		source.VideoID = created.ID
+		if source.Chapters.State() != video.ChaptersUnchecked || len(source.Chapters.Items) != 0 {
+			if err := replaceChapters(ctx, tx, created.ID, source.ID, source.Chapters); err != nil {
+				return video.Video{}, err
+			}
+		}
 		created.Sources = append(created.Sources, source)
 	}
 	if err := rebuildSearchVideo(ctx, tx, created.ID); err != nil {
@@ -157,16 +162,25 @@ func (r *VideoRepository) ListByTag(ctx context.Context, tagID video.TagID) ([]v
 	)`, tagID)
 }
 
-// read retrouve un agrégat avec le même décodage que la bibliothèque.
+// read charge le détail dans un instantané commun, sans réserver le verrou d’écriture.
 func (r *VideoRepository) read(ctx context.Context, predicate string, args ...any) (video.Video, error) {
-	videos, err := r.query(ctx, predicate, args...)
+	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return video.Video{}, err
+	}
+	defer tx.Rollback()
+	videos, err := queryVideos(ctx, tx, predicate, args...)
 	if err != nil {
 		return video.Video{}, err
 	}
 	if len(videos) == 0 {
 		return video.Video{}, video.ErrVideoNotFound
 	}
-	return videos[0], nil
+	v := videos[0]
+	if err := readChapters(ctx, tx, &v); err != nil {
+		return video.Video{}, err
+	}
+	return v, tx.Commit()
 }
 
 // query regroupe les lignes jointes dans l'ordre du contrat de bibliothèque.

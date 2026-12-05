@@ -20,7 +20,7 @@ func constrainOutput(schema *jsonschema.Schema) {
 			property.Minimum = ptr(1.0)
 		case "person_ids":
 			property.Items.Minimum = ptr(1.0)
-		case "start_ms", "duration_ms", "total":
+		case "start_ms", "end_ms", "duration_ms", "total":
 			property.Minimum = ptr(0.0)
 		case "status":
 			property.Enum = []any{"already_available", "fetched"}
@@ -46,6 +46,21 @@ func constrainOutput(schema *jsonschema.Schema) {
 	}
 	if schema.Items != nil {
 		constrainOutput(schema.Items)
+	}
+	if state := schema.Properties["chapter_status"]; state != nil {
+		state.Enum = []any{"unchecked", "none", "available"}
+		chapters := schema.Properties["chapters"]
+		chapters.Type, chapters.Types = "array", nil
+		schema.OneOf = []*jsonschema.Schema{
+			{Properties: map[string]*jsonschema.Schema{
+				"chapter_status": {Const: ptr[any]("available")},
+				"chapters":       {MinItems: ptr(1)},
+			}},
+			{Properties: map[string]*jsonschema.Schema{
+				"chapter_status": {Enum: []any{"unchecked", "none"}},
+				"chapters":       {MaxItems: ptr(0)},
+			}},
+		}
 	}
 	if format := schema.Properties["format"]; format != nil {
 		format.Enum = []any{"text", "timed"}

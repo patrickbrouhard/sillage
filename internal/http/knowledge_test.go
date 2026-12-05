@@ -158,6 +158,11 @@ func TestNotesAndTagsREST(t *testing.T) {
 	if len(v) != 5 || len(v["tags"].([]any)) != 3 || len(v["sources"].([]any)) != 2 {
 		t.Fatal(v)
 	}
+	for _, entry := range v["sources"].([]any) {
+		source := entry.(map[string]any)
+		delete(source, "chapter_status")
+		delete(source, "chapters")
+	}
 	filtered := request(h, "GET", fmt.Sprintf("/api/v1/videos?tag_id=%d", tags.Tags[0].ID), "", "")
 	var library struct{ Videos []map[string]any }
 	if err := json.Unmarshal(filtered.Body.Bytes(), &library); err != nil || filtered.Code != 200 || len(library.Videos) != 2 || !reflect.DeepEqual(library.Videos[1], v) {

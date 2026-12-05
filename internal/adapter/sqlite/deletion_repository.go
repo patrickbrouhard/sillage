@@ -69,6 +69,12 @@ func (r *DeletionRepository) Delete(ctx context.Context, id video.VideoID) error
    )
   `,
 		`
+   DELETE FROM video_chapters
+   WHERE video_source_id IN (
+    SELECT id FROM video_sources WHERE video_id = ?
+   )
+  `,
+		`
    DELETE FROM transcripts
    WHERE video_source_id IN (
     SELECT id FROM video_sources WHERE video_id = ?

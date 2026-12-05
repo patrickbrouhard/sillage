@@ -84,7 +84,7 @@ func (h *Handler) addTools(server *sdk.Server, readers Readers) {
 			return out, err
 		})
 	register(server, h, "get_video",
-		"Read local video metadata, all sources and direct associations to choose a source explicitly. Unknown durations remain null. Does not load notes, transcripts, media or captures, nor check transcript availability."+dataWarning,
+		"Read local video metadata, all sources and direct associations to choose a source explicitly. Stored chapters include their acquisition status. Unknown durations remain null. Does not load notes, transcripts, media or captures, nor check transcript availability."+dataWarning,
 		positiveIDs,
 		func(ctx context.Context, in videoInput) (videoDTO, error) {
 			v, err := readers.Videos.GetVideo(ctx, in.VideoID)
@@ -96,7 +96,16 @@ func (h *Handler) addTools(server *sdk.Server, readers Readers) {
 				PersonIDs: append([]video.PersonID{}, v.PersonIDs...),
 			}
 			for _, source := range v.Sources {
-				out.Sources = append(out.Sources, fullSourceDTO{sourceDTO: sourceMetadata(source), Description: source.Description})
+				chapters := make([]chapterDTO, 0, len(source.Chapters.Items))
+				for _, item := range source.Chapters.Items {
+					chapters = append(chapters, chapterDTO(item))
+				}
+				out.Sources = append(out.Sources, fullSourceDTO{
+					sourceDTO:     sourceMetadata(source),
+					Description:   source.Description,
+					ChapterStatus: source.Chapters.State(),
+					Chapters:      chapters,
+				})
 			}
 			return out, err
 		})

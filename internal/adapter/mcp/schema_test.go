@@ -64,7 +64,7 @@ func TestNestedOutputConstraints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	base := `{"id":9223372036854775807,"created_at":"2026-01-01T00:00:00Z","sources":[{"id":2,"provider":"local","external_id":"","title":"","publisher":{"id":3,"provider":"","external_id":"","name":"","person_id":4},"duration_ms":null,"original_audio_language":"","description":""}],"tags":[{"id":5,"name":""}],"person_ids":[6]}`
+	base := `{"id":9223372036854775807,"created_at":"2026-01-01T00:00:00Z","sources":[{"id":2,"provider":"local","external_id":"","title":"","publisher":{"id":3,"provider":"","external_id":"","name":"","person_id":4},"duration_ms":null,"original_audio_language":"","description":"","chapter_status":"unchecked","chapters":[]}],"tags":[{"id":5,"name":""}],"person_ids":[6]}`
 	if err := validateOutput([]byte(base), resolved); err != nil {
 		t.Fatal(err)
 	}

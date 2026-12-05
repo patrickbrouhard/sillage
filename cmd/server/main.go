@@ -293,6 +293,7 @@ func run(ctx context.Context, cfg config) (result error) {
 		captures,
 	)
 	handler = api.WithDeletion(handler, deletions)
+	handler = api.WithChapters(handler, video.NewChapterService(videos, provider, activity), cfg.postTimeout)
 	handler = api.WithSearch(handler, searches)
 	handler = api.WithPlayback(handler, playback.NewService(sqlite.NewPlaybackRepository(db)))
 	var transport http.Handler

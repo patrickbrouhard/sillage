@@ -85,6 +85,18 @@ func payloadLowerBound(value any, limit int) int {
 		for _, source := range out.Sources {
 			budget.source(source.sourceDTO)
 			budget.add(source.Description)
+			// Compter les deux exemplaires du chapitrage avant toute sérialisation.
+			budget.bytes += 2 * len(`,"chapter_status":"","chapters":[]`)
+			budget.add(string(source.ChapterStatus))
+			budget.bytes += 2 * len(source.Chapters) * len(`{"start_ms":0,"end_ms":0,"title":""}`)
+			for _, chapter := range source.Chapters {
+				if budget.bytes > limit {
+					break
+				}
+				if chapter.Title != nil {
+					budget.add(*chapter.Title)
+				}
+			}
 			if budget.bytes > limit {
 				break
 			}

@@ -219,7 +219,8 @@ func TestLibraryEndToEnd(t *testing.T) {
 		t.Fatal(date)
 	}
 	source := body["sources"].([]any)[0].(map[string]any)
-	if len(source) != 9 || source["title"] != "title 1" {
+	if len(source) != 11 || source["title"] != "title 1" || source["chapter_status"] != "unchecked" ||
+		len(source["chapters"].([]any)) != 0 {
 		t.Fatal(source)
 	}
 	if _, ok := source["video_id"]; ok {
@@ -236,6 +237,8 @@ func TestLibraryEndToEnd(t *testing.T) {
 	if err := json.Unmarshal(list.Body.Bytes(), &library); err != nil || list.Code != 200 || len(library.Videos) != 1 {
 		t.Fatal(list.Body.String())
 	}
+	delete(source, "chapter_status")
+	delete(source, "chapters")
 	var listed map[string]any
 	if err := json.Unmarshal(library.Videos[0], &listed); err != nil || !reflect.DeepEqual(body, listed) {
 		t.Fatal(list.Body.String())

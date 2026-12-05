@@ -15,7 +15,13 @@ import (
 // TestGeneratedOutputSchemasValidateActualResults confronte les schémas annoncés aux services réels et à une note vide.
 func TestGeneratedOutputSchemasValidateActualResults(t *testing.T) {
 	lib := testLibrary(t)
-	v := lib.create(t, time.Now(), video.VideoSource{Provider: "youtube", ExternalID: "test", Title: "Kubernetes"})
+	v := lib.create(t, time.Now(),
+		video.VideoSource{Provider: "youtube", ExternalID: "test", Title: "Kubernetes", Chapters: video.ChapterSet{
+			Status: video.ChaptersAvailable, Items: []video.Chapter{{StartMS: 754250}},
+		}},
+		video.VideoSource{Provider: "youtube", ExternalID: "empty", Title: "None", Chapters: video.ChapterSet{Status: video.ChaptersNone}},
+		video.VideoSource{Provider: "youtube", ExternalID: "unknown", Title: "Unchecked"},
+	)
 	if _, err := lib.notes.Save(context.Background(), v.ID, "", 0); err != nil {
 		t.Fatal(err)
 	}
@@ -53,6 +59,18 @@ func TestGeneratedOutputSchemasValidateActualResults(t *testing.T) {
 		value := result.StructuredContent
 		if err := resolved.Validate(&value); err != nil {
 			t.Fatalf("%s output violates published schema: %v", tool.Name, err)
+		}
+		if tool.Name == "get_video" || tool.Name == "search_videos" {
+			text := result.Content[0].(*sdk.TextContent).Text
+			for _, fields := range []string{
+				`"chapter_status":"available","chapters":[{"start_ms":754250,"end_ms":null,"title":null}]`,
+				`"chapter_status":"none","chapters":[]`,
+				`"chapter_status":"unchecked","chapters":[]`,
+			} {
+				if strings.Contains(text, fields) != (tool.Name == "get_video") {
+					t.Fatalf("%s returned %s", tool.Name, text)
+				}
+			}
 		}
 		if tool.Name == "get_note" {
 			text := result.Content[0].(*sdk.TextContent).Text

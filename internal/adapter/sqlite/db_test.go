@@ -15,11 +15,11 @@ func TestOpenMigratesAndConfiguresEveryConnection(t *testing.T) {
 	db := openTestDB(t, filepath.Join(t.TempDir(), "sillage ?# test.db"))
 	ctx := context.Background()
 	var version int
-	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 18 {
+	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 19 {
 		t.Fatalf("version = %d, error = %v", version, err)
 	}
 	var tables int
-	if err := db.QueryRow("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").Scan(&tables); err != nil || tables != 26 {
+	if err := db.QueryRow("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").Scan(&tables); err != nil || tables != 27 {
 		t.Fatalf("table count = %d, error = %v", tables, err)
 	}
 	// Garder les connexions occupées oblige database/sql à en ouvrir plusieurs.
@@ -67,6 +67,7 @@ func TestOpenRejectsFutureVersion(t *testing.T) {
 func TestMigrationsAreOrderedAndTransactional(t *testing.T) {
 	db := openTestDB(t, filepath.Join(t.TempDir(), "migrations.db"))
 	files := fstest.MapFS{
+		"migrations/0019_video_chapters.sql":        {Data: []byte("THIS MUST NOT RUN AGAIN")},
 		"migrations/0018_key_permissions.sql":       {Data: []byte("THIS MUST NOT RUN AGAIN")},
 		"migrations/0017_video_purges.sql":          {Data: []byte("THIS MUST NOT RUN AGAIN")},
 		"migrations/0016_playback_progress.sql":     {Data: []byte("THIS MUST NOT RUN AGAIN")},
@@ -85,23 +86,23 @@ func TestMigrationsAreOrderedAndTransactional(t *testing.T) {
 		"migrations/0005_second.sql":                {Data: []byte("CREATE TABLE second (id INTEGER)")},
 		"migrations/0009_assets.sql":                {Data: []byte("THIS MUST NOT RUN AGAIN")},
 		"migrations/0008_media_metadata.sql":        {Data: []byte("THIS MUST NOT RUN AGAIN")},
-		"migrations/0019_third.sql":                 {Data: []byte("CREATE TABLE third (id INTEGER); INVALID SQL")},
+		"migrations/0020_third.sql":                 {Data: []byte("CREATE TABLE third (id INTEGER); INVALID SQL")},
 	}
 	if err := migrate(context.Background(), db, files); err == nil {
 		t.Fatal("expected failed migration")
 	}
 	var version, count int
-	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 18 {
+	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 19 {
 		t.Fatalf("version = %d, error = %v", version, err)
 	}
 	if err := db.QueryRow("SELECT count(*) FROM sqlite_master WHERE name = 'third'").Scan(&count); err != nil || count != 0 {
 		t.Fatalf("failed migration left a table: count=%d error=%v", count, err)
 	}
-	files["migrations/0019_third.sql"] = &fstest.MapFile{Data: []byte("CREATE TABLE third (id INTEGER)")}
+	files["migrations/0020_third.sql"] = &fstest.MapFile{Data: []byte("CREATE TABLE third (id INTEGER)")}
 	if err := migrate(context.Background(), db, files); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 19 {
+	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 20 {
 		t.Fatalf("version = %d, error = %v", version, err)
 	}
 }
@@ -141,7 +142,7 @@ func TestConcurrentOpenMigratesOnce(t *testing.T) {
 	}
 	db := openTestDB(t, path)
 	var version int
-	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 18 {
+	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 19 {
 		t.Fatalf("version = %d, error = %v", version, err)
 	}
 }

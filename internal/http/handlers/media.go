@@ -75,7 +75,7 @@ func downloadDTO(state media.State) downloadResponse {
 
 // Start accepte une commande sans corps ; le 202 ne dépend pas de la durée du téléchargement.
 func (h *MediaHandler) Start(w http.ResponseWriter, r *http.Request) {
-	videoID, sourceID, ok := transcriptIDs(w, r)
+	videoID, sourceID, ok := videoSourceIDs(w, r)
 	if !ok {
 		return
 	}
@@ -100,7 +100,7 @@ func (h *MediaHandler) Start(w http.ResponseWriter, r *http.Request) {
 
 // Get lit uniquement l'état local ; un fichier disparu n'est jamais assimilé à une absence.
 func (h *MediaHandler) Get(w http.ResponseWriter, r *http.Request) {
-	videoID, sourceID, ok := transcriptIDs(w, r)
+	videoID, sourceID, ok := videoSourceIDs(w, r)
 	if !ok {
 		return
 	}

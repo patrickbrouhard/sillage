@@ -358,3 +358,26 @@ func TestSlowBodyKeepsTheToolError(t *testing.T) {
 		t.Fatalf("tool deadline response lost: status=%d body=%s", response.StatusCode, body)
 	}
 }
+
+// TestChapterTitleParticipatesInResponsePreflight vérifie la limite avant sérialisation.
+func TestChapterTitleParticipatesInResponsePreflight(t *testing.T) {
+	title := "PRIVATE-TITLE" + strings.Repeat("<", MaxResultBytes/12)
+	readers := stubReaders(readStub{
+		video: func(context.Context, video.VideoID) (video.Video, error) {
+			return video.Video{ID: 1, Sources: []video.VideoSource{{ID: 1, Chapters: video.ChapterSet{
+				Status: video.ChaptersAvailable, Items: []video.Chapter{{Title: &title}},
+			}}}}, nil
+		},
+	})
+	_, server := endpoint(t, readers, nil)
+	session := connect(t, server, "2026-07-28")
+	result := call(t, session, "get_video", map[string]any{"video_id": 1})
+	err := assertCode(t, result, "response_too_large")
+	if err.LimitBytes != MaxResultBytes || err.SerializedBytesAtLeast <= MaxResultBytes {
+		t.Fatal(err)
+	}
+	data, _ := json.Marshal(result)
+	if bytes.Contains(data, []byte("PRIVATE-TITLE")) {
+		t.Fatal("partial chapter")
+	}
+}
