@@ -1,0 +1,192 @@
+import type { APIRequestContext, Page } from '@playwright/test'
+import { expect, test } from './fixtures'
+
+/** Prépare les vraies routes de fiche et de note, ainsi qu’un fichier WebM si demandé. */
+async function openChapters(page: Page, request: APIRequestContext, externalID: string, local = false) {
+  const video = await (await request.post('/api/v1/videos', { data: { url: 'https://youtu.be/' + externalID } })).json()
+  const sourceID = video.sources[0].id
+  const noteURL = '/api/v1/videos/' + video.id + '/note'
+  const chapterURL = '/api/v1/videos/' + video.id + '/sources/' + sourceID + '/chapters'
+  await request.put(noteURL, { data: { expected_revision: 0, content_md: 'alpha omega' } })
+  if (local) {
+    const downloadURL = '/api/v1/videos/' + video.id + '/sources/' + sourceID + '/download'
+    expect((await request.post(downloadURL)).status()).toBe(202)
+    await expect.poll(async () => (await (await request.get(downloadURL)).json()).status).toBe('available')
+  }
+  await page.goto('/videos/' + video.id)
+  const editor = page.getByRole('textbox', { name: 'Note Markdown' })
+  await expect(editor).toHaveText('alpha omega')
+  const trigger = page.getByRole('button', { name: 'Chapitres', exact: true })
+  const panel = page.getByRole('dialog', { name: 'Chapitres', exact: true })
+  return { editor, trigger, panel, chapterURL,
+    readNote: async () => (await request.get(noteURL)).json(),
+    destination: (ms: number) => 'sillage://videos/' + video.id + '/sources/' + sourceID + '?start_ms=' + ms,
+  }
+}
+
+for (const local of [false, true]) {
+  test('recette au clavier à 320 px avec ' + (local ? 'un fichier WebM réel' : 'YouTube simulé'), async ({ page, request }) => {
+    await page.setViewportSize({ width: 320, height: 690 })
+    const { editor, trigger, panel, readNote, destination } = await openChapters(
+      page, request, 'trlpch' + (local ? 'local' : 'youtu'), local,
+    )
+    const media = page.locator('video')
+    const position = () => local
+      ? media.evaluate((element: HTMLVideoElement) => element.currentTime)
+      : page.evaluate(() => window.youtubeTest.players.at(-1)!.position)
+    if (local) {
+      await expect.poll(() => media.evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThanOrEqual(2)
+    } else {
+      await expect(page.locator('.youtube-frame iframe')).toBeVisible()
+      await expect(page.getByText('Chargement du lecteur YouTube…')).toHaveCount(0)
+      await page.evaluate(() => window.youtubeTest.players.at(-1)!.emitState(2))
+    }
+    await page.getByRole('button', { name: 'Suivre la progression' }).click()
+    await editor.click()
+    await page.keyboard.press('Control+Home')
+    for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+ArrowRight')
+    await trigger.focus()
+    await page.keyboard.press('Enter')
+    await expect(panel).toBeFocused()
+    const discovery = panel.getByRole('button', { name: '0:12 Découverte', exact: true })
+    await discovery.focus()
+    await page.keyboard.press('Enter')
+    await expect(discovery).toBeFocused()
+    await expect(discovery).toHaveAttribute('aria-current', 'true')
+    await expect.poll(position).toBe(12.5)
+    expect((await readNote()).revision).toBe(1)
+    const insert = panel.getByRole('button', { name: 'Insérer Installation [Linux] à 0:30 dans la note', exact: true })
+    await insert.focus()
+    await page.keyboard.press('Enter')
+    await expect(panel).toBeHidden()
+    await expect(editor).toBeFocused()
+    expect(await position()).toBe(12.5)
+    const inserted = 'alpha [0:30 — Installation \\[Linux\\]](' + destination(30250) + ') omega'
+    await expect.poll(async () => (await readNote()).content_md).toBe(inserted)
+    await page.keyboard.press('Control+z')
+    await expect(editor).toHaveText('alpha omega')
+    await page.keyboard.press('Control+Shift+Z')
+    await expect.poll(async () => (await readNote()).content_md).toBe(inserted)
+    // Édition du libellé et relecture après publication d’un autre chapitrage.
+    await page.keyboard.press('Control+Home')
+    for (let i = 0; i < 'alpha [0:30 — '.length; i++) await page.keyboard.press('ArrowRight')
+    await page.keyboard.type('Mon ')
+    await expect.poll(async () => (await readNote()).content_md).toBe(inserted.replace('Installation', 'Mon Installation'))
+    const saved = await readNote()
+    await trigger.click()
+    const refresh = panel.getByRole('button', { name: 'Actualiser les chapitres' })
+    await refresh.click()
+    await expect(panel.getByRole('button', { name: '0:00 Nouvelle liste' })).toBeVisible()
+    expect(await readNote()).toEqual(saved)
+    await expect(refresh).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(trigger).toBeFocused()
+    await page.getByRole('button', { name: 'Lecture', exact: true }).click()
+    await trigger.click()
+    await expect(panel.getByRole('button', { name: /Insérer/ })).toHaveCount(0)
+    await panel.getByRole('button', { name: 'Fermer les chapitres' }).click()
+    await expect(trigger).toBeFocused()
+    await page.getByLabel('Lecture de la note').getByRole('button', { name: '0:30 — Mon Installation [Linux]' }).click()
+    await expect.poll(position).toBe(30.25)
+  })
+}
+
+test('chapitre actif, positions non admissibles, et bloc inséré en une seule annulation', async ({ page, request }) => {
+  const { editor, trigger, panel, readNote, destination } = await openChapters(page, request, 'trlpchblock')
+  await expect(page.locator('.youtube-frame iframe')).toBeVisible()
+  await expect(page.getByText('Chargement du lecteur YouTube…')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Informations', exact: true }).click()
+  await trigger.click()
+  await expect(page.getByRole('dialog', { name: 'Informations vidéo' })).toBeHidden()
+  const insertAll = panel.getByRole('button', { name: 'Insérer tous les chapitres dans la note' })
+  await insertAll.click()
+  await expect(panel.getByRole('alert')).toHaveText(/Choisissez un emplacement/)
+  const active = panel.locator('[aria-current=true]')
+  for (const [seconds, state, title] of [
+    [0, 5, ''], [0, 2, 'Introduction'], [12.5, 2, 'Découverte'], [20, 2, ''], [30.25, 3, ''], [30.25, 2, 'Installation'],
+  ] as const) {
+    await page.evaluate(([seconds, state]) => {
+      const current = window.youtubeTest.players.at(-1)!
+      current.position = seconds
+      current.emitState(state)
+    }, [seconds, state])
+    if (title) await expect(active).toContainText(title)
+    else await expect(active).toHaveCount(0)
+    await expect(insertAll).toBeFocused()
+  }
+  await page.keyboard.press('Escape')
+  await editor.click()
+  await page.keyboard.press('Control+End')
+  await trigger.click()
+  await insertAll.click()
+  await expect(panel).toBeHidden()
+  await expect(editor).toBeFocused()
+  const block = 'alpha omega\n\n## Chapitres\n\n- [0:00](' + destination(0) + ') — Introduction\n' +
+    '- [0:12](' + destination(12500) + ') — Découverte\n- [0:30](' + destination(30250) + ') — Installation \\[Linux\\]\n\n'
+  await expect.poll(async () => (await readNote()).content_md).toBe(block)
+  await page.keyboard.press('Control+z')
+  await expect(editor).toHaveText('alpha omega')
+})
+
+test('liste longue, actualisation explicite, doublon ignoré et états vides', async ({ page, request }) => {
+  await page.setViewportSize({ width: 320, height: 690 })
+  await page.addInitScript(() => { window.youtubeTest = { players: [], autoReady: false, confirmPause: true } })
+  const { trigger, panel, chapterURL, readNote } = await openChapters(page, request, 'trchbadzero')
+  let calls = 0
+  let respond: (() => void) | undefined
+  await page.route('**' + chapterURL, async route => {
+    const attempt = ++calls
+    if (attempt === 2) await new Promise<void>(resolve => { respond = resolve })
+    if (attempt === 1) return route.fulfill({ status: 502, json: { error: { code: 'metadata_fetch_failed' } } })
+    if (attempt === 3) return route.fulfill({ json: { chapter_status: 'none', chapters: [] } })
+    return route.fulfill({ json: { chapter_status: 'available', chapters: Array.from({ length: 60 }, (_, i) => ({
+      start_ms: i * 1000, end_ms: (i + 1) * 1000, title: i === 0 ? null : 'Un titre assez long pour rester lisible sur une ligne ou plusieurs ' + i,
+    })) } })
+  })
+  await trigger.click()
+  const search = panel.getByRole('button', { name: 'Rechercher les chapitres' })
+  await expect(search).toBeVisible()
+  expect(calls).toBe(0)
+  await search.click()
+  await expect(panel.getByRole('alert')).toContainText('Réessayez')
+  await search.click()
+  await expect(search).toHaveAttribute('aria-disabled', 'true')
+  await search.press('Enter')
+  expect(calls).toBe(2)
+  respond!()
+  const first = panel.getByRole('button', { name: '0:00 Chapitre 1', exact: true })
+  await first.click()
+  await expect(panel.getByRole('alert')).toContainText('Navigation non effectuée')
+  const list = panel.locator('ol')
+  expect(await list.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true)
+  const last = panel.getByRole('button', { name: /^0:59 Un titre/ })
+  await last.focus()
+  await expect(last).toBeInViewport()
+  await expect(panel.getByRole('button', { name: 'Insérer tous les chapitres dans la note' })).toBeInViewport()
+  await panel.getByRole('button', { name: 'Actualiser les chapitres' }).click()
+  await expect(panel.getByText('Aucun chapitre fourni')).toBeVisible()
+  expect((await readNote()).revision).toBe(1)
+})
+
+test('une réponse tardive de l’ancienne fiche laisse la nouvelle source intacte', async ({ page, request }) => {
+  const alternate = await (await request.post('/api/v1/videos', { data: { url: 'https://youtu.be/trchbadlate' } })).json()
+  const { trigger, panel, chapterURL, readNote } = await openChapters(page, request, 'trlpchdelay')
+  let respond: (() => void) | undefined
+  await page.route('**' + chapterURL, async route => {
+    await new Promise<void>(resolve => { respond = resolve })
+    // La requête du composant démonté peut déjà avoir été annulée côté navigateur.
+    await route.fulfill({ json: { chapter_status: 'none', chapters: [] } }).catch(() => {})
+  })
+  await trigger.click()
+  await panel.getByRole('button', { name: 'Actualiser les chapitres' }).click()
+  await expect(panel.getByRole('button', { name: '0:12 Découverte', exact: true })).toBeVisible()
+  await expect(panel.getByText('Recherche des chapitres en cours…')).toBeVisible()
+  await expect.poll(() => Boolean(respond)).toBe(true)
+  await page.getByRole('link', { name: 'Sillage, accueil' }).click()
+  await page.locator('a[href="/videos/' + alternate.id + '"]').first().click()
+  await trigger.click()
+  respond!()
+  await expect(panel.getByRole('button', { name: 'Rechercher les chapitres' })).toBeVisible()
+  await expect(panel.getByText('Aucun chapitre fourni')).toHaveCount(0)
+  expect((await readNote()).revision).toBe(1)
+})

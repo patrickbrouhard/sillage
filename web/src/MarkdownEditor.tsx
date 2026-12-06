@@ -7,7 +7,7 @@ import { compactTemporalReferences } from './compactTemporalReferences'
 import { markdownDecorations } from './markdownDecorations'
 import { livePreviewMarkdown } from './livePreviewMarkdown'
 import { tags } from '@lezer/highlight'
-import { EditorState, StateEffect } from '@codemirror/state'
+import { EditorSelection, EditorState, StateEffect } from '@codemirror/state'
 import { Decoration, EditorView, keymap, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { ViewUpdate } from '@codemirror/view'
 import { defaultKeymap, history, historyKeymap, isolateHistory, redo } from '@codemirror/commands'
@@ -68,6 +68,8 @@ export interface MarkdownEditorHandle {
   abandonCapture(id: string): void
   /** Vérifie l’emplacement, révèle éventuellement la vue, puis insère un bloc isolé dans Undo. */
   insertCitation(markdown: string, beforeInsert?: () => void): void
+  /** Insère une référence ponctuelle ou un bloc au point choisi dans la note. */
+  insertChapter(markdown: string, block: boolean, beforeInsert?: () => void): void
 }
 
 /** Garde l'état CodeMirror stable ; seules les actions utilisateur modifient le texte. */
@@ -90,23 +92,32 @@ export function MarkdownEditor({
   const callbacks = useRef({ onChange, onSave, onNavigate })
   callbacks.current = { onChange, onSave, onNavigate }
   /** Ajoute uniquement du texte ; les séparateurs de bloc font partie du même Undo. */
-  function insert(text: string, citation = false, beforeInsert?: () => void) {
+  function insert(text: string, kind: 'time' | 'citation' | 'chapter' | 'chapters' = 'time', beforeInsert?: () => void) {
     const view = editor.current
     if (!view || !active) throw new Error('Passez en mode Édition pour insérer une référence.')
-    if (citation && view.state.doc.length && !explicitPosition.current) {
-      throw new Error('Placez le curseur dans la note, puis recommencez la sélection de transcription.')
+    const block = kind === 'citation' || kind === 'chapters'
+    if (block && view.state.doc.length && !explicitPosition.current) {
+      throw new Error(kind === 'citation'
+        ? 'Placez le curseur dans la note, puis recommencez la sélection de transcription.'
+        : 'Choisissez un emplacement dans la note avant d’insérer tous les chapitres.')
     }
     // Le refus précède toute révélation ; la vue visible reçoit ensuite la même transaction.
     beforeInsert?.()
     const position = view.state.selection.main.to
     let existingBreaks = 0
-    if (citation) {
+    if (block) {
       const before = view.state.sliceDoc(0, position)
       const after = view.state.sliceDoc(position)
       const preceding = before.match(/\n*$/)![0].length
       existingBreaks = Math.min(2, after.match(/^\n*/)![0].length)
       const prefix = position ? '\n'.repeat(Math.max(0, 2 - preceding)) : ''
       text = prefix + text + '\n'.repeat(2 - existingBreaks)
+    }
+    if (kind === 'chapter') {
+      // Préserve la sélection et sépare le lien du texte adjacent sur la même ligne.
+      const doc = view.state.doc
+      if (/\S/.test(doc.sliceString(Math.max(0, position - 1), position))) text = ' ' + text
+      if (/\S/.test(doc.sliceString(position, position + 1))) text += ' '
     }
     view.dispatch({
       changes: { from: position, insert: text },
@@ -168,7 +179,8 @@ export function MarkdownEditor({
         view.dispatch({ effects: setCaptureMarker.of(null), annotations: captureVisualTransaction })
       }
     },
-    insertCitation: (markdown, beforeInsert) => insert(markdown, true, beforeInsert),
+    insertCitation: (markdown, beforeInsert) => insert(markdown, 'citation', beforeInsert),
+    insertChapter: (markdown, block, beforeInsert) => insert(markdown, block ? 'chapters' : 'chapter', beforeInsert),
   }))
   useEffect(() => {
     explicitPosition.current = false
@@ -209,6 +221,20 @@ export function MarkdownEditor({
             ...defaultKeymap, ...historyKeymap,
           ]),
           EditorView.domEventHandlers({
+            blur(event, view) {
+              const selection = view.state.selection
+              const cursor = selection.main
+              if (cursor.empty && cursor.assoc && !view.composing &&
+                  event.relatedTarget instanceof Element && event.relatedTarget.closest('.player-toolbar')) {
+                // À un retour visuel, CodeMirror peut reprendre le focus en déplaçant
+                // la sélection DOM lors de sa prochaine mesure. Garder la position
+                // documentaire et relâcher seulement son association à la ligne visuelle.
+                view.dispatch({
+                  selection: selection.replaceRange(EditorSelection.cursor(cursor.head)),
+                  annotations: captureVisualTransaction,
+                })
+              }
+            },
             pointerdown(event, view) {
               if (event.button === 0 && event.target instanceof Element && event.target.closest('.cm-content')) {
                 explicitPosition.current = true

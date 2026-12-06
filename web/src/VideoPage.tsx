@@ -193,6 +193,10 @@ function VideoDetail({ id, titleHost }: { id: string; titleHost: HTMLElement | n
         <>
           <div className={`video-workspace${source ? '' : ' without-source'}${imagesOpen ? ' images-covered' : ''}`}>
             {source ? <VideoPlayer key={`player-${source.id}`} videoID={state.video.id} source={source} download={download} ref={player} covered={imagesOpen || authentication.status !== 'authenticated'}
+              readingNote={readingNote} insertChapter={(markdown, block) => {
+                if (!note.current) throw new Error('La note n’est pas encore disponible.')
+                note.current.insertChapter(markdown, block)
+              }}
               onImagesFailure={message => {
                 closeImages(); setImagesError(message)
                 imagesReturn.current?.focus({ preventScroll: true })

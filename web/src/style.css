@@ -946,3 +946,30 @@ html:has(.images-selector:modal, .image-viewer:modal) { overflow: hidden; scroll
 .video-deletion { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 .video-delete-dialog { max-width: min(36rem, calc(100vw - 2rem)); }
 .deletion-notice { margin-block: 1rem; }
+
+.player-chapters {
+  display: flex;
+  flex-direction: column;
+  gap: .55rem;
+  overflow: visible;
+}
+.chapters-header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.chapters-header h2 { font-size: 1rem; margin: 0 auto 0 0; }
+.chapters-header > span[role="status"] { font-size: .85rem; }
+.player-chapters p { margin: 0; }
+.chapters-list { list-style: none; padding: 0 .25rem; margin: 0 -.25rem; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.chapters-list li { display: flex; gap: .35rem; margin: .25rem 0; }
+.chapter-navigate {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: .55rem;
+  text-align: left;
+}
+.chapter-navigate[aria-current="true"] { border-color: currentColor; box-shadow: inset 3px 0 currentColor; font-weight: 650; }
+.chapter-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chapters-insert-all { display: flex; align-items: center; gap: .5rem; text-align: left; }
+.chapters-insert-all svg { flex: none; }
+.player-chapters [aria-disabled="true"] { opacity: .65; cursor: default; }

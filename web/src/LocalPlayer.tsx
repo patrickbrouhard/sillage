@@ -150,7 +150,7 @@ export function LocalPlayer({ url, ref, onVisibility, initialStartMs, onPlayback
     getCurrentTimeMs() {
       const current = host.current
       const milliseconds = Math.round((current?.currentTime ?? NaN) * 1000)
-      if (!current || stopped.current || current.error || current.readyState < 2 || current.seeking ||
+      if (!current || !initialized || stopped.current || current.error || current.readyState < 2 || current.seeking ||
         !Number.isSafeInteger(milliseconds) || milliseconds < 0) {
         throw new Error('Temps indisponible : attendez la fin du chargement ou du repositionnement du lecteur local.')
       }

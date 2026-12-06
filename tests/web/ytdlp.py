@@ -78,6 +78,18 @@ def main():
         metadata["automatic_captions"]["fr-orig"] = [{"ext": "json3", "url": "https://example.test/fr"}]
     if external_id.startswith("tr-ambigu"):
         metadata["automatic_captions"]["en-orig"] = [{"ext": "json3", "url": "https://example.test/en"}]
+    if external_id.startswith("trlpch"):
+        metadata["chapters"] = [
+            {"start_time": 0, "title": "Introduction"},
+            {"start_time": 12.5, "end_time": 20, "title": "Découverte"},
+            {"start_time": 30.25, "title": "Installation [Linux]"},
+        ]
+    # Le POST d'actualisation utilise l'URL canonique persistée, différente de l'URL courte d'import.
+    if external_id in ("trlpchlocal", "trlpchyoutu") and url.hostname == "www.youtube.com":
+        metadata["title"] = "Titre distant modifié"
+        metadata["chapters"] = [{"start_time": 0.75, "end_time": 1, "title": "Nouvelle liste"}]
+    if external_id.startswith("trchbad"):
+        metadata["chapters"] = {"invalid": True}
     print(json.dumps(metadata))
 
 

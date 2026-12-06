@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useImperativeHandle, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import type { Ref } from 'react'
 import type { VideoSource } from './api'
 import type { useVideoDownload } from './useVideoDownload'
@@ -11,6 +11,7 @@ import { IconButton } from './IconButton'
 import { VideoDownload } from './VideoDownload'
 import { usePlaybackProgress } from './usePlaybackProgress'
 import { PlayerInformation } from './PlayerInformation'
+import { PlayerChapters } from './PlayerChapters'
 
 /** Ajoute les commandes de suppression à la surface commune sans les imposer aux lecteurs concrets. */
 export interface VideoPlayerHandle extends PlayerHandle {
@@ -21,7 +22,9 @@ export interface VideoPlayerHandle extends PlayerHandle {
 }
 
 /** Conserve l'en-tête, le focus et les interactions de conservation hors des instances de lecture. */
-export function VideoPlayer({ videoID, source, download, ref, covered = false, onImagesFailure }: {
+export function VideoPlayer({ videoID, source, download, ref, covered = false, onImagesFailure, readingNote, insertChapter }: {
+  readingNote: boolean
+  insertChapter: (markdown: string, block: boolean) => void
   onImagesFailure: (message: string) => void
   covered?: boolean
   videoID: number
@@ -35,7 +38,11 @@ export function VideoPlayer({ videoID, source, download, ref, covered = false, o
   const [visibility, setVisibility] = useState<PlayerVisibility>({ hidden: false, hiding: false })
   const [message, setMessage] = useState('')
   const [unloaded, setUnloaded] = useState<number>()
-  const [information, setInformation] = useState(false)
+  const [panel, setPanel] = useState<'information' | 'chapters' | null>(null)
+  const information = panel === 'information'
+  const chapters = panel === 'chapters'
+  const chaptersButton = useRef<HTMLButtonElement>(null)
+  const chaptersID = useId()
   const informationButton = useRef<HTMLButtonElement>(null)
   const localButton = useRef<HTMLButtonElement>(null)
   const downloadButton = useRef<HTMLButtonElement | null>(null)
@@ -52,44 +59,64 @@ export function VideoPlayer({ videoID, source, download, ref, covered = false, o
   const popoverID = useId()
   const deleteTitleID = useId()
 
+  const panelReturnFocus = useRef<HTMLButtonElement | null>(null)
+
+  useLayoutEffect(() => {
+    if (panel) popover.current?.focus({ preventScroll: true })
+    else if (panelReturnFocus.current) {
+      // Rendre le focus après le retrait du popover et de son bouton actif.
+      panelReturnFocus.current.focus({ preventScroll: true })
+      panelReturnFocus.current = null
+    }
+  }, [panel])
+
   useEffect(() => {
-    if (!information) return
-    popover.current?.focus()
+    if (!panel) return
+    const trigger = panel === 'information' ? informationButton : chaptersButton
     const outside = (event: PointerEvent) => {
       const target = event.target as Node
-      if (!popover.current?.contains(target) && !informationButton.current?.contains(target)) setInformation(false)
+      if (!popover.current?.contains(target) && !trigger.current?.contains(target)) setPanel(null)
     }
     const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
+      if (event.key !== 'Escape' || event.isComposing) return
+      // Un seul panneau traite Échap, même si le focus est revenu dans l’éditeur.
       event.preventDefault()
-      setInformation(false)
-      informationButton.current?.focus()
+      event.stopPropagation()
+      panelReturnFocus.current = trigger.current
+      setPanel(null)
     }
     // Un clic dans l'iframe YouTube ne traverse pas le document parent.
     // Le changement de focus ferme alors le popover sans reprendre le focus.
     let frameTimer: number | undefined
     const frameFocus = () => {
       frameTimer = window.setTimeout(() => {
-        if (document.activeElement?.tagName === 'IFRAME') setInformation(false)
+        if (document.activeElement?.tagName === 'IFRAME') setPanel(null)
       }, 0)
     }
     window.addEventListener('blur', frameFocus)
     document.addEventListener('pointerdown', outside)
-    document.addEventListener('keydown', escape)
+    document.addEventListener('keydown', escape, true)
     return () => {
       window.removeEventListener('blur', frameFocus)
       window.clearTimeout(frameTimer)
       document.removeEventListener('pointerdown', outside)
-      document.removeEventListener('keydown', escape)
+      document.removeEventListener('keydown', escape, true)
     }
-  }, [information])
+  }, [panel])
+
+  const navigate = useCallback((startMs: number) =>
+    player.current?.navigate(startMs) ?? 'Navigation non effectuée : lecteur indisponible.', [])
+  const readChapterTime = useCallback(() => {
+    try { return player.current?.getCurrentTimeMs() ?? null }
+    catch { return null }
+  }, [])
 
   useImperativeHandle(ref, () => ({
     getCurrentTimeMs() {
       if (!player.current) throw new Error('Temps indisponible : aucun lecteur prêt.')
       return player.current.getCurrentTimeMs()
     },
-    navigate: startMs => player.current?.navigate(startMs) ?? 'Navigation non effectuée : lecteur indisponible.',
+    navigate,
     stop: () => player.current?.stop(),
     suspendForDeletion() {
       progress.suspend(true)
@@ -109,7 +136,7 @@ export function VideoPlayer({ videoID, source, download, ref, covered = false, o
   /** Réutilise la même fenêtre depuis les segments, les informations et le panneau vide. */
   function showDownload() {
     returnFocus.current = downloadButton.current === document.activeElement ? downloadButton.current : localButton.current
-    setInformation(false)
+    setPanel(null)
     if (!downloadDialog.current?.open) downloadDialog.current?.showModal()
   }
 
@@ -118,7 +145,7 @@ export function VideoPlayer({ videoID, source, download, ref, covered = false, o
     if (!download.file || download.busy) return
     deletion.current = download.file
     returnFocus.current = informationButton.current
-    setInformation(false)
+    setPanel(null)
     downloadDialog.current?.close()
     deleteDialog.current?.showModal()
   }
@@ -136,7 +163,7 @@ export function VideoPlayer({ videoID, source, download, ref, covered = false, o
     const startMs = 'milliseconds' in position ? position.milliseconds : undefined
     player.current?.stop()
     progress.transfer(startMs)
-    setInformation(false)
+    setPanel(null)
     setMessage(position.kind === 'uncertain' ? 'Lecteur changé sans transfert de position : le temps précédent était indisponible.' : '')
     setUnloaded(undefined)
     setSelection({ mode, startMs })
@@ -181,17 +208,24 @@ export function VideoPlayer({ videoID, source, download, ref, covered = false, o
           tooltip={progress.enabled ? 'Suivi activé : conserver le point de reprise' : 'Suivi désactivé : explorer sans changer le point de reprise'}
           onClick={progress.toggle} />
         <IconButton icon="info" label="Informations" ref={informationButton} disabled={!selection}
-          aria-expanded={information} aria-controls={popoverID} onClick={() => setInformation(value => !value)} />
+          aria-expanded={information} aria-controls={popoverID} onClick={() => setPanel(information ? null : 'information')} />
+        <IconButton icon="list" label="Chapitres" ref={chaptersButton} aria-haspopup="dialog"
+          aria-expanded={chapters} aria-controls={chaptersID} onClick={() => setPanel(chapters ? null : 'chapters')} />
         <IconButton icon={visibility.hidden ? 'eye' : 'eye-off'} disabled={!selection || visibility.hiding}
           aria-expanded={!visibility.hidden} aria-busy={visibility.hiding}
           label={visibility.hidden ? 'Afficher la vidéo' : visibility.hiding ? 'Mise en pause…' : 'Masquer la vidéo'}
           onClick={() => player.current?.toggleVisibility()} />
       </div>
+      <PlayerChapters open={chapters} id={chaptersID} container={popover} videoID={videoID} source={source}
+        reading={readingNote} readTime={readChapterTime} navigate={navigate} insert={insertChapter} close={restoreFocus => {
+          if (restoreFocus) panelReturnFocus.current = chaptersButton.current
+          setPanel(null)
+        }} />
       {information && selection && <div ref={popover} id={popoverID} role="dialog" aria-label="Informations vidéo"
         tabIndex={-1} className="player-information">
         <button className="button information-close" onClick={() => {
-          setInformation(false)
-          informationButton.current?.focus()
+          panelReturnFocus.current = informationButton.current
+          setPanel(null)
         }}>Fermer les informations</button>
         <PlayerInformation mode={selection.mode} source={source} download={download} onDelete={showDelete} onDownload={showDownload} />
       </div>}

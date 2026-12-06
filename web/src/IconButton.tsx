@@ -1,12 +1,15 @@
 import { useId, useState } from 'react'
 import type { ButtonHTMLAttributes, Ref } from 'react'
 
-type IconName = 'pencil' | 'book-open' | 'clock-plus' | 'camera' | 'info' | 'eye' | 'eye-off' | 'download' | 'refresh' | 'search' | 'quote' | 'previous' | 'next' | 'clear' | 'trash' | 'save' | 'check' | 'spinner' | 'conflict' | 'menu' | 'tags' | 'images' | 'plus'
+type IconName = 'pencil' | 'book-open' | 'clock-plus' | 'camera' | 'info' | 'eye' | 'eye-off' | 'download' | 'refresh' | 'search' | 'quote' | 'previous' | 'next' | 'clear' | 'trash' | 'save' | 'check' | 'spinner' | 'conflict' | 'menu' | 'tags' | 'images' | 'plus' | 'list' | 'list-plus'
 
 /** Dessine les quelques commandes des panneaux sans dépendance ni texte exposé aux lecteurs d'écran. */
 export function Icon({ name }: { name: IconName }) {
   const paths: Record<IconName, string | string[]> = {
     images: 'M7 3h14v14 M3 7h14v14H3V7 M3 17l4-4 3 3 2-2 5 5 M7 11h.01',
+    // Tracés officiels Lucide (ISC), notice dans public/licenses/lucide-list.txt.
+    list: 'M3 5h.01 M3 12h.01 M3 19h.01 M8 5h13 M8 12h13 M8 19h13',
+    'list-plus': 'M16 5H3 M11 12H3 M16 19H3 M18 9v6 M21 12h-6',
     plus: 'M12 5v14 M5 12h14',
     pencil: 'm16 3 5 5 M4 15 16 3a3.5 3.5 0 0 1 5 5L9 20l-6 1 1-6',
     'book-open': 'M12 7v14 M3 3h3a6 6 0 0 1 6 4 6 6 0 0 1 6-4h3v17h-3a6 6 0 0 0-6 1 6 6 0 0 0-6-1H3V3',
