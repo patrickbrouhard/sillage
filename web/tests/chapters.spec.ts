@@ -281,3 +281,28 @@ test('une recherche lente respecte le déplacement du focus et la fermeture du p
   await expect(panel).toHaveCount(0)
   await expect(trigger).toBeFocused()
 })
+
+for (const name of ['Chapitres', 'Informations'] as const) {
+  test('Échap ferme en priorité la modale des tags depuis ' + name, async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await openChapters(page, request, name === 'Chapitres' ? 'trlpchtagsa' : 'trlpchtagsb')
+    const trigger = page.getByRole('button', { name, exact: true })
+    await trigger.press('Enter')
+    await expect(page.getByRole('dialog', { name: name === 'Chapitres' ? name : 'Informations vidéo' })).toBeFocused()
+
+    const tags = page.getByRole('button', { name: 'Ajouter des tags' })
+    for (let steps = 0; steps < 24 && !await tags.evaluate(el => el === document.activeElement); steps++) {
+      await page.keyboard.press('Shift+Tab')
+    }
+    await expect(tags).toBeFocused()
+    await page.keyboard.press('Enter')
+    const modal = page.getByRole('dialog', { name: 'Gérer les tags' })
+    await expect(modal).toBeVisible()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+
+    await page.keyboard.press('Escape')
+    await expect(modal).toBeHidden()
+    await expect(tags).toBeFocused()
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true')
+  })
+}

@@ -85,7 +85,8 @@ export function VideoPlayer({ videoID, source, download, ref, covered = false, o
     }
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing) return
-      // Un seul panneau traite Échap, même si le focus est revenu dans l’éditeur.
+      // Une modale native au premier plan reçoit Échap avant le popover du lecteur.
+      if (document.querySelector('dialog:modal')) return
       event.preventDefault()
       event.stopPropagation()
       panelReturnFocus.current = trigger.current
