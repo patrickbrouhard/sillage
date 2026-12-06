@@ -306,3 +306,63 @@ for (const name of ['Chapitres', 'Informations'] as const) {
     await expect(trigger).toHaveAttribute('aria-expanded', 'true')
   })
 }
+
+for (const chapter of [
+  { title: 'What is Go?', markdown: 'What is Go?', time: '1:23', startMs: 83250, id: 'go' },
+  { title: 'Installation [Linux]', markdown: 'Installation \\[Linux\\]', time: '0:30', startMs: 30250, id: 'lx' },
+  { title: "What's new - Go 1.2 (beta): 100%!", markdown: "What's new - Go 1.2 (beta): 100%!", time: '1:30', startMs: 90000, id: 'pn' },
+]) {
+  test('ponctuation individuelle — ' + chapter.title, async ({ page, request }) => {
+    const { editor, trigger, panel, readNote, destination } = await openChapters(page, request, 'trlpchpun' + chapter.id)
+    await editor.click()
+    await editor.press('Control+End')
+    await trigger.click()
+    await panel.getByRole('button', { name: 'Insérer ' + chapter.title + ' à ' + chapter.time + ' dans la note', exact: true }).click()
+    await expect(editor).toBeFocused()
+    const label = chapter.time + ' — ' + chapter.title
+    await expect.poll(async () => (await readNote()).content_md).toBe(
+      'alpha omega [' + chapter.time + ' — ' + chapter.markdown + '](' + destination(chapter.startMs) + ')',
+    )
+    await editor.press('Control+Home')
+    if (chapter.id !== 'lx') await expect(editor.locator('.cm-temporal-reference')).toHaveText('◷' + label)
+    await page.getByRole('button', { name: 'Lecture', exact: true }).click()
+    await expect(page.getByText('Chargement du lecteur YouTube…')).toHaveCount(0)
+    await page.getByLabel('Lecture de la note').getByRole('button', { name: label, exact: true }).click()
+    expect(await page.evaluate(() => window.youtubeTest.players.at(-1)!.navigationCalls.at(-1)))
+      .toEqual({ command: 'seek', seconds: chapter.startMs / 1000, allowSeekAhead: true })
+  })
+}
+
+test('ponctuation groupée — What is Go? et les titres littéraux restent dans la liste', async ({ page, request }) => {
+  const { editor, trigger, panel, readNote, destination } = await openChapters(page, request, 'trlpchpungp')
+  await editor.click()
+  await editor.press('Control+End')
+  await trigger.click()
+  await panel.getByRole('button', { name: 'Insérer tous les chapitres dans la note' }).click()
+  const bullet = (time: string, startMs: number, title: string) => '- [' + time + '](' + destination(startMs) + ') — ' + title
+  await expect.poll(async () => (await readNote()).content_md).toContain([
+    bullet('0:30', 30250, 'Installation \\[Linux\\]'),
+    bullet('1:23', 83250, 'What is Go?'),
+    bullet('1:30', 90000, "What's new - Go 1.2 (beta): 100%!"),
+  ].join('\n'))
+
+  await page.getByRole('button', { name: 'Lecture', exact: true }).click()
+  await expect(page.getByText('Chargement du lecteur YouTube…')).toHaveCount(0)
+  const reading = page.getByLabel('Lecture de la note')
+  const rows = reading.getByRole('listitem')
+  await expect(rows).toHaveCount(5)
+  await expect(reading.getByRole('link')).toHaveCount(0)
+  await expect(reading.locator('em, strong, del, code, img')).toHaveCount(0)
+  await expect(rows.nth(3)).toContainText('*Go* _test_ ~old~ `code` via <doc> &amp; [docs](https://example.test)')
+  await expect(rows.nth(4)).toContainText('https://example.test www.example.test dev@example.test')
+  for (const [index, time, title, seconds] of [
+    [0, '0:30', 'Installation [Linux]', 30.25],
+    [1, '1:23', 'What is Go?', 83.25],
+  ] as const) {
+    await expect(rows.nth(index)).toContainText('— ' + title)
+    await expect(rows.nth(index).getByRole('button')).toHaveCount(1)
+    await rows.nth(index).getByRole('button', { name: time, exact: true }).click()
+    expect(await page.evaluate(() => window.youtubeTest.players.at(-1)!.navigationCalls.at(-1)))
+      .toEqual({ command: 'seek', seconds, allowSeekAhead: true })
+  }
+})
