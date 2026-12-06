@@ -190,3 +190,94 @@ test('une réponse tardive de l’ancienne fiche laisse la nouvelle source intac
   await expect(panel.getByText('Aucun chapitre fourni')).toHaveCount(0)
   expect((await readNote()).revision).toBe(1)
 })
+
+for (const name of ['Chapitres', 'Informations'] as const) {
+  test('Échap revient à Images après une ouverture au clavier depuis ' + name, async ({ page, request }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await openChapters(page, request, name === 'Chapitres' ? 'trlpchimgch' : 'trlpchimgin')
+    await expect(page.locator('.youtube-frame iframe')).toBeVisible()
+    const trigger = page.getByRole('button', { name, exact: true })
+    const label = name === 'Chapitres' ? name : 'Informations vidéo'
+    const panel = page.getByRole('dialog', { name: label, exact: true })
+    const imagesButton = page.getByRole('button', { name: 'Images', exact: true })
+    const images = page.getByRole('dialog', { name: 'Images', exact: true })
+    // Partir du déclencheur et effectuer chaque activation et déplacement au clavier.
+    await trigger.focus()
+    await page.keyboard.press('Enter')
+    await expect(panel).toBeFocused()
+    for (let steps = 0; steps < 24 && !await imagesButton.evaluate(el => el === document.activeElement); steps++) {
+      await page.keyboard.press('Tab')
+    }
+    await expect(imagesButton).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(images).toBeVisible()
+    await expect(images.getByRole('button', { name: 'Fermer Images' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(images).toHaveCount(0)
+    await expect(page.locator('.player-information')).toHaveCount(0)
+    await expect(imagesButton).toBeFocused()
+
+    await trigger.focus()
+    await page.keyboard.press('Enter')
+    await expect(panel).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+    await expect(trigger).toBeFocused()
+  })
+}
+
+for (const status of ['available', 'none'] as const) {
+  test('la recherche rend le focus à Actualiser après publication de ' + status, async ({ page, request }) => {
+    const { trigger, panel, chapterURL } = await openChapters(page, request, status === 'available' ? 'trchbadfoca' : 'trchbadfocn')
+    let calls = 0
+    await page.route('**' + chapterURL, route => {
+      if (++calls === 1) return route.fulfill({ status: 502, json: { error: { code: 'metadata_fetch_failed' } } })
+      return route.fulfill({ json: {
+        chapter_status: status, chapters: status === 'available' ? [{ start_ms: 0, end_ms: 1000, title: 'Intro' }] : [],
+      } })
+    })
+    await trigger.press('Enter')
+    const search = panel.getByRole('button', { name: 'Rechercher les chapitres' })
+    await search.press('Enter')
+    await expect(panel.getByRole('alert')).toBeVisible()
+    await expect(search).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(search).toHaveCount(0)
+    await expect(panel.getByRole('button', { name: 'Actualiser les chapitres' })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(panel.getByRole('button', { name: 'Fermer les chapitres' })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(trigger).toBeFocused()
+  })
+}
+
+test('une recherche lente respecte le déplacement du focus et la fermeture du panneau', async ({ page, request }) => {
+  const { trigger, panel, chapterURL } = await openChapters(page, request, 'trchbadslow')
+  let respond: (() => void) | undefined
+  await page.route('**' + chapterURL, async route => {
+    await new Promise<void>(resolve => { respond = resolve })
+    await route.fulfill({ json: { chapter_status: 'none', chapters: [] } })
+  })
+  await trigger.press('Enter')
+  const search = panel.getByRole('button', { name: 'Rechercher les chapitres' })
+  await search.press('Enter')
+  await expect.poll(() => Boolean(respond)).toBe(true)
+  await page.keyboard.press('Shift+Tab')
+  const close = panel.getByRole('button', { name: 'Fermer les chapitres' })
+  await expect(close).toBeFocused()
+  respond!()
+  await expect(panel.getByText('Aucun chapitre fourni')).toBeVisible()
+  await expect(close).toBeFocused()
+
+  await page.keyboard.press('Shift+Tab')
+  respond = undefined
+  await page.keyboard.press('Enter')
+  await expect.poll(() => Boolean(respond)).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+  const response = page.waitForResponse('**' + chapterURL)
+  respond!()
+  await response
+  await expect(panel).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+})

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Ref } from 'react'
 import { errorMessage, refreshChapters } from './api'
 import type { VideoSource } from './api'
@@ -28,6 +28,9 @@ export function PlayerChapters({ open, id, container, videoID, source, reading, 
   const [actionError, setActionError] = useState('')
   const [position, setPosition] = useState<number | null>(null)
   const request = useRef<AbortController | null>(null)
+  const searchButton = useRef<HTMLButtonElement>(null)
+  const refreshButton = useRef<HTMLButtonElement>(null)
+  const restoreSearchFocus = useRef(false)
   useEffect(() => () => request.current?.abort(), [])
 
   useEffect(() => {
@@ -43,6 +46,15 @@ export function PlayerChapters({ open, id, container, videoID, source, reading, 
     return () => window.clearInterval(timer)
   }, [open, readTime])
 
+  useLayoutEffect(() => {
+    if (restoreSearchFocus.current && open && document.activeElement === document.body) {
+      // Le bouton de recherche a disparu à la publication. Le remplacement
+      // ne reprend pas un focus déjà déplacé vers une autre commande.
+      refreshButton.current?.focus({ preventScroll: true })
+    }
+    restoreSearchFocus.current = false
+  }, [open, result])
+
   async function refresh() {
     if (request.current) return
     const controller = new AbortController()
@@ -51,7 +63,10 @@ export function PlayerChapters({ open, id, container, videoID, source, reading, 
     setRefreshError('')
     try {
       const next = await refreshChapters(videoID, source.id, controller.signal)
-      if (!controller.signal.aborted) setResult(next)
+      if (!controller.signal.aborted) {
+        restoreSearchFocus.current = searchButton.current === document.activeElement
+        setResult(next)
+      }
     } catch (error) {
       if (!controller.signal.aborted) setRefreshError(errorMessage(error))
     } finally {
@@ -78,13 +93,13 @@ export function PlayerChapters({ open, id, container, videoID, source, reading, 
     <header className="chapters-header">
       <h2>Chapitres</h2>
       {status !== 'unchecked' && <span role="status">{chapters.length} {chapters.length === 1 ? 'chapitre' : 'chapitres'}</span>}
-      <IconButton icon="refresh" label="Actualiser les chapitres" aria-disabled={busy} onClick={() => void refresh()} />
+      <IconButton ref={refreshButton} icon="refresh" label="Actualiser les chapitres" aria-disabled={busy} onClick={() => void refresh()} />
       <IconButton icon="clear" label="Fermer les chapitres" onClick={() => close(true)} />
     </header>
     {busy && <p role="status">Recherche des chapitres en cours…</p>}
     {refreshError && <p role="alert">{refreshError}</p>}
     {actionError && <p role="alert">{actionError}</p>}
-    {status === 'unchecked' && <button className="button chapters-search" type="button" aria-disabled={busy} onClick={() => void refresh()}>
+    {status === 'unchecked' && <button ref={searchButton} className="button chapters-search" type="button" aria-disabled={busy} onClick={() => void refresh()}>
       Rechercher les chapitres
     </button>}
     {status === 'none' && <p>Aucun chapitre fourni</p>}

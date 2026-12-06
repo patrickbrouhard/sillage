@@ -39,8 +39,8 @@ export function VideoPlayer({ videoID, source, download, ref, covered = false, o
   const [message, setMessage] = useState('')
   const [unloaded, setUnloaded] = useState<number>()
   const [panel, setPanel] = useState<'information' | 'chapters' | null>(null)
-  const information = panel === 'information'
-  const chapters = panel === 'chapters'
+  const information = !covered && panel === 'information'
+  const chapters = !covered && panel === 'chapters'
   const chaptersButton = useRef<HTMLButtonElement>(null)
   const chaptersID = useId()
   const informationButton = useRef<HTMLButtonElement>(null)
@@ -62,16 +62,22 @@ export function VideoPlayer({ videoID, source, download, ref, covered = false, o
   const panelReturnFocus = useRef<HTMLButtonElement | null>(null)
 
   useLayoutEffect(() => {
+    if (covered) {
+      // Images (ou la protection de session) prend le focus du panneau couvert.
+      panelReturnFocus.current = null
+      if (panel) setPanel(null)
+      return
+    }
     if (panel) popover.current?.focus({ preventScroll: true })
     else if (panelReturnFocus.current) {
       // Rendre le focus après le retrait du popover et de son bouton actif.
       panelReturnFocus.current.focus({ preventScroll: true })
       panelReturnFocus.current = null
     }
-  }, [panel])
+  }, [panel, covered])
 
-  useEffect(() => {
-    if (!panel) return
+  useLayoutEffect(() => {
+    if (!panel || covered) return
     const trigger = panel === 'information' ? informationButton : chaptersButton
     const outside = (event: PointerEvent) => {
       const target = event.target as Node
@@ -102,7 +108,7 @@ export function VideoPlayer({ videoID, source, download, ref, covered = false, o
       document.removeEventListener('pointerdown', outside)
       document.removeEventListener('keydown', escape, true)
     }
-  }, [panel])
+  }, [panel, covered])
 
   const navigate = useCallback((startMs: number) =>
     player.current?.navigate(startMs) ?? 'Navigation non effectuée : lecteur indisponible.', [])

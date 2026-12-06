@@ -865,9 +865,12 @@ Un résultat vide affiche **Aucun chapitre fourni**. La liste en place reste con
 pendant la demande et après un échec. Un chapitre sans titre est libellé **Chapitre N**.
 
 Informations et Chapitres partagent une seule ouverture. Le popover reçoit le focus, et Échap
-ou le bouton de fermeture le rend au déclencheur. Le clic extérieur, y compris dans l'iframe,
-rend l'interaction à la cible du clic. Sur un écran étroit, le sommaire défile entre les commandes
-d'en-tête et le bouton d'insertion groupée.
+ou le bouton de fermeture le rend au déclencheur. Ouvrir Images ferme le popover du lecteur
+et donne le focus à Images. Le premier Échap ferme Images et rend le focus à son déclencheur
+si le focus était dans ce panneau. Après une première recherche réussie, **Actualiser les chapitres**
+reçoit le focus si **Rechercher les chapitres** le détenait encore. Le clic extérieur, y compris
+dans l'iframe, rend l'interaction à la cible du clic. Sur un écran étroit, le sommaire défile entre
+les commandes d'en-tête et le bouton d'insertion groupée.
 
 Le temps et le titre forment un bouton qui navigue dans le lecteur YouTube ou Local actif.
 La ligne garde le focus et le popover reste ouvert. Une commande refusée reste explicite.
