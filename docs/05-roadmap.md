@@ -71,7 +71,7 @@ La validation de bout en bout de l’enrichissement avec un agent et de la confi
 
 Ajouter des fonctions d'assistance exploitant les données déjà disponibles, **sans rendre l'IA obligatoire pour consulter et annoter les vidéos**.
 
-Fonctions candidates : résumés, suggestions de tags, chapitrage, points clés, questions/réponses et extraction d'informations à partir des transcriptions.
+Fonctions candidates : résumés, suggestions de tags, chapitrage généré, points clés, questions/réponses et extraction d'informations à partir des transcriptions.
 
 L'intégration devra être cadrée en fonction des cas d'usage : fournisseurs, traitement des longues transcriptions, validation des résultats, conservation et provenance. Une éventuelle entité `AIArtifact` reste à décider.
 

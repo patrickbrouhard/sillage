@@ -53,7 +53,7 @@ Cette recette vérifie les comportements des lecteurs **YouTube réel** et **Loc
 - [ ] **Workspace mobile et fenêtre basse** : à 1099, 375 et 320 px, l'ordre Lecteur → Note → Transcription, le défilement de page et l'absence de débordement horizontal sont préservés. Sur petite hauteur ou avec zoom, la page peut défiler au lieu d'écraser les panneaux.
 - [ ] **Sélecteur et retours visuels** : en clair/sombre, sur desktop et à 375/320 px, vérifier les seuls libellés YouTube/Local, le fond commun et le segment actif distinct. Les commandes du lecteur et de transcription restent alignées, avec des cibles proches de 40 px et sans débordement. Les changements d'icône ne déplacent pas leur barre ; la disparition du téléchargement ne déplace pas le sélecteur. Avec mouvement réduit, transitions du sélecteur et animations des spinners sont désactivées.
 - [ ] **Focus du téléchargement vidéo** : parcourir YouTube → Local → téléchargement → Informations → masquage au clavier. Échap depuis la modale revient au déclencheur. Si la commande disparaît avec le focus, revenir à Local ; si elle disparaît pendant que la modale est ouverte, Fermer/Échap revient à Local. Une disparition pendant l'édition de note ne lui vole pas le focus.
-- [ ] **Commandes et popovers** : sélecteur YouTube/Local, Informations, masquage et actions de conservation restent accessibles au clavier et dans les deux thèmes. Échap, fermeture, clic extérieur et restitution du focus fonctionnent ; les popovers ne sont pas rognés par le lecteur.
+- [ ] **Commandes et popovers** : sélecteur YouTube/Local, Informations, Chapitres, masquage et actions de conservation restent accessibles au clavier et dans les deux thèmes. Échap, fermeture, clic extérieur et restitution du focus fonctionnent ; les popovers ne sont pas rognés par le lecteur.
 - [ ] **Messages et états atypiques** : absence de média, erreur de lecture, transfert impossible, lecteur masqué et chargement ne doivent ni masquer les actions utiles ni faire chevaucher les panneaux. Les notifications informatives restent près du lecteur.
 - [ ] **Note/Informations** : lors d'un long document, d'une capture en cours ou d'une erreur de sauvegarde, les onglets conservent l'état de l'éditeur et les actions de résolution restent accessibles.
 
@@ -120,3 +120,23 @@ Cette recette vérifie les comportements des lecteurs **YouTube réel** et **Loc
   menu natif Copier/Coller, ouvrir le formulaire avec le clavier virtuel et changer l'orientation. Vérifier
   que la barre attend la stabilisation, ne recouvre pas les poignées et conserve une sélection exploitable.
   Consigner séparément cette recette : une émulation mobile ne la remplace pas.
+
+## Chapitres et note
+
+- [ ] Importer une vidéo chapitrée, par exemple `UF8uR6Z6KLc`, et une vidéo dont l'extraction
+  ne fournit pas de chapitres. Ouvrir Chapitres en Lecture puis en Édition. Pour une ancienne source
+  en `unchecked`, lancer la recherche explicitement. Provoquer un échec de mise à jour et vérifier
+  que la liste précédente reste consultable.
+- [ ] Dans un brouillon, placer le curseur au milieu du texte ou sélectionner un mot. Ouvrir
+  Chapitres au clavier, naviguer vers B, puis insérer C avec son bouton horloge. Vérifier la position
+  du lecteur sur B, l'URI exacte de C et le texte voisin, la fermeture du popover et le focus dans
+  l'éditeur. Une annulation restaure le brouillon. Refaire en YouTube réel, en Local avec un fichier
+  réellement lisible, puis à 320 ou 375 px de large au clavier.
+- [ ] En pause et avec le suivi désactivé, vérifier le chapitre actif à un début partagé, dans un
+  trou et lors d'une bascule qui rend le temps indisponible. Tester Échap, le clic dans l'iframe,
+  le défilement d'une longue liste et l'insertion groupée. Sans emplacement choisi dans une note
+  non vide, le popover reste ouvert et le refus explique comment choisir l'emplacement.
+- [ ] Modifier le libellé d'une référence insérée, actualiser la source après un changement de
+  chapitre puis recharger la note. Comparer le Markdown et l'URI avant et après l'actualisation.
+  Activer la référence depuis Lecture. Consigner séparément les résultats des lecteurs simulés,
+  de l'iframe YouTube réelle et du fichier Local réel.

@@ -143,6 +143,21 @@ Conceptuellement : `Video 1:N VideoSource`. Deux sources peuvent représenter le
 
 Une véritable `VideoSource(provider=local)` reste à concevoir. Son éventuel chemin, hash ou ID généré ne doit pas être imposé avant le workflow d'import local. Elle ne se confond pas avec un `MediaFile` téléchargé depuis YouTube.
 
+#### Chapitres de la source
+
+Un chapitre acquis appartient à une `VideoSource` et suit sa timeline, indépendamment de la
+transcription et des médias locaux. Il possède un début entier non négatif en millisecondes,
+une fin facultative strictement postérieure au début et un titre facultatif. Les débuts sont
+strictement croissants et les intervalles sont disjoints. Un intervalle couvre son début
+jusqu'à sa fin exclue. Les trous sont permis et le dernier chapitre peut rester sans fin connue.
+Le rang d'affichage ne constitue pas une identité.
+
+Une source commence en `unchecked` en l'absence de résultat exploitable. Une extraction valide
+sans chapitre donne `none`, et un résultat valide non vide donne `available`. Une tentative
+en échec conserve le résultat précédent. Les chapitres disparaissent lors de la suppression de leur
+source. Une référence déjà enregistrée dans le Markdown conserve son URI et son libellé,
+indépendamment des acquisitions suivantes.
+
 ### 3.4 `Publisher` : compte de publication
 
 `Publisher` est un compte identifié sur une plateforme, **pas nécessairement l'auteur, une personne physique ou le titulaire de droits**.
@@ -537,7 +552,7 @@ Ne pas introduire avant besoin concret :
 - clips durables et autres variantes d'assets ;
 - plusieurs `MediaFile` par source, stockage multiqualité ou audio seul ;
 - `Job` persistant, historique métier complet ou audit log ;
-- catalogue de pistes, sous-titres manuels, diarisation, chapitres structurés ou STT ;
+- catalogue de pistes, sous-titres manuels, diarisation ou STT ;
 - `AIArtifact` défini, embeddings et base vectorielle ;
 - collections, playlists, taxonomie de tags complexe et rôles de personnes ;
 - permissions multi-utilisateur, organisations et relations de propriété ;

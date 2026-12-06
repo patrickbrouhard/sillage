@@ -834,7 +834,7 @@ Les détails de reconnaissance et d'implémentation sont décrits dans [Architec
 
 - Le panneau Lecteur reste monté pendant les bascules ; seules les surfaces de lecture propres aux modes
   changent. La barre permanente comprend le sélecteur YouTube/Local, une commande de téléchargement indépendante
-  lorsque nécessaire (voir §6.5), **Suivre la progression**, **Informations** et l'œil de masquage.
+  lorsque nécessaire (voir §6.5), **Suivre la progression**, **Informations**, **Chapitres** et l'œil de masquage.
   Sur mobile étroit, les commandes occupent deux lignes stables pour conserver leurs cibles tactiles.
 - Le sélecteur segmenté contient uniquement les libellés **YouTube** et **Local**, sans icône ni place réservée
   à un indicateur. Ses boutons natifs exposent le choix actif par `aria-pressed` ; fond commun légèrement
@@ -856,6 +856,33 @@ Les détails de reconnaissance et d'implémentation sont décrits dans [Architec
   son rendu interne. Les coins sont arrondis ; le conteneur ne doit pas tronquer les popovers.
 - Les messages informatifs non bloquants apparaissent après la surface ; les erreurs avec action restent près du
   lecteur. Aucun système de notifications globales n'est implémenté.
+
+#### Chapitres de la source de travail
+
+**Chapitres** est disponible dès que la source de travail est connue. Le popover affiche le
+sommaire enregistré ou propose **Rechercher les chapitres** si la source reste à vérifier.
+Un résultat vide affiche **Aucun chapitre fourni**. La liste en place reste consultable
+pendant la demande et après un échec. Un chapitre sans titre est libellé **Chapitre N**.
+
+Informations et Chapitres partagent une seule ouverture. Le popover reçoit le focus, et Échap
+ou le bouton de fermeture le rend au déclencheur. Le clic extérieur, y compris dans l'iframe,
+rend l'interaction à la cible du clic. Sur un écran étroit, le sommaire défile entre les commandes
+d'en-tête et le bouton d'insertion groupée.
+
+Le temps et le titre forment un bouton qui navigue dans le lecteur YouTube ou Local actif.
+La ligne garde le focus et le popover reste ouvert. Une commande refusée reste explicite.
+Le chapitre actif suit la position admissible rapportée par le lecteur, y compris en pause, même
+avec le suivi de progression désactivé. À une frontière commune le chapitre suivant devient actif.
+Avant le premier début, dans un trou ou pendant une position indisponible, aucune ligne ne l'est.
+Le surlignage utilise aussi `aria-current` et laisse le focus et le défilement en place.
+
+En **Édition**, le bouton horloge ajoute une référence vers le début stocké du chapitre, après la
+sélection s'il y en a une. **Insérer tous les chapitres dans la note** ajoute un bloc Markdown avec
+le titre **Chapitres** et une liste de liens temporels suivis de leurs titres. Dans une note non vide,
+l'insertion groupée requiert un emplacement choisi. Les titres sont traités comme du texte littéral.
+Une insertion acceptée révèle et focalise l'éditeur et se défait en une seule annulation. Le lecteur
+conserve sa position. En **Lecture**, les commandes d'insertion sont masquées et les références
+déjà insérées se naviguent depuis la note. Le Markdown sauvegardé reste sous le contrôle de l'utilisateur.
 
 ### 6.5 Télécharger et supprimer un fichier local
 
@@ -1081,7 +1108,7 @@ Dans **Paramètres · Clés API**, chaque ligne présente le nom de la clé, son
 
 - **Extensions de recherche** : passages de transcription, navigation temporelle, filtres avancés et recherche sémantique restent distincts de la V1 globale décrite en section 1.4 ; voir [Roadmap](05-roadmap.md).
 - **IA intégrée** : facultative, postérieure aux primitives métier ; candidates : résumés, tags suggérés,
-  chapitrage, questions/réponses et extraction d'informations. Aucun provider n'est choisi.
+  chapitrage généré, questions/réponses et extraction d'informations. Aucun provider n'est choisi.
 - **Autres pistes** : annotations structurées, plages temporelles, sources supplémentaires, STT, sélection de
   pistes, import d’images, clips durables, redimensionnement des panneaux et
   export. Elles ne doivent pas être traitées comme des fonctionnalités déjà implémentées.
