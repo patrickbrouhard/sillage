@@ -95,7 +95,10 @@ enfants de la source.
 Le détail REST et `get_video` lisent localement les relations et le chapitrage pendant la même
 transaction de lecture SQLite. État et lignes sont chargés par une jointure dédiée par source,
 sans produit avec les tags ou les personnes. La bibliothèque et les résultats de recherche
-évitent cette lecture.
+évitent cette lecture. Le service média vérifie le parent par son ID pour ouvrir ou supprimer
+un fichier. Pour les téléchargements, il lit la provenance de la seule source demandée dans
+la vidéo. Ces vérifications couvrent aussi les requêtes Range et la consultation périodique
+de l'état, à partir de requêtes SQLite qui n'accèdent pas au chapitrage.
 
 ### 2.2 Publishers, personnes et tags
 

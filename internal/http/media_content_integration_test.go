@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -18,7 +19,7 @@ import (
 	"github.com/patrickbrouhard/sillage/internal/video"
 )
 
-func TestMediaContentRealStorageAndDisconnectedReader(t *testing.T) {
+func TestMediaContentAndDownloadStateWithoutChapters(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
 	db, err := sqlite.Open(ctx, filepath.Join(dir, "db"))
@@ -27,7 +28,10 @@ func TestMediaContentRealStorageAndDisconnectedReader(t *testing.T) {
 	}
 	defer db.Close()
 	videos := sqlite.NewVideoRepository(db)
-	v, err := videos.Create(ctx, video.Video{CreatedAt: time.Now(), Sources: []video.VideoSource{{Provider: "youtube", ExternalID: "abcdefghijk", Title: "test"}}})
+	v, err := videos.Create(ctx, video.Video{CreatedAt: time.Now(), Sources: []video.VideoSource{{
+		Provider: "youtube", ExternalID: "abcdefghijk", Title: "test",
+		Chapters: video.ChapterSet{Status: video.ChaptersAvailable, Items: []video.Chapter{{StartMS: 1000}}},
+	}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,15 +70,33 @@ func TestMediaContentRealStorageAndDisconnectedReader(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Masquer la table dans cette base isolée rend toute réintroduction de la
+	// lecture détaillée observable, même si les chapitres sont ignorés par le DTO.
+	if _, err := db.ExecContext(ctx, "ALTER TABLE video_chapters RENAME TO inaccessible_chapters"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := videos.Get(ctx, v.ID); err == nil {
+		t.Fatal("la lecture détaillée devrait dépendre de la table masquée")
+	}
 	service, err := media.NewService(ctx, videos, repo, storage, nil, time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer service.Close()
-	server := httptest.NewServer(NewRouter(service, nil, nil, nil, nil, nil, nil, 0))
+	router := NewRouter(service, nil, nil, nil, nil, nil, nil, 0)
+	server := httptest.NewServer(router)
 	defer server.Close()
 	url := fmt.Sprintf("%s/api/v1/videos/%d/media-files/%d/content", server.URL, v.ID, f.ID)
 	client := &http.Client{Timeout: 5 * time.Second}
+	downloadPath := fmt.Sprintf("/api/v1/videos/%d/sources/%d/download", v.ID, v.Sources[0].ID)
+	state := httptest.NewRecorder()
+	router.ServeHTTP(state, httptest.NewRequest("GET", downloadPath, nil))
+	var status struct {
+		Status string `json:"status"`
+	}
+	if err := json.Unmarshal(state.Body.Bytes(), &status); err != nil || state.Code != 200 || status.Status != "available" {
+		t.Fatalf("état du téléchargement : %d %s (%v)", state.Code, state.Body.String(), err)
+	}
 	response, err := client.Head(url)
 	if err != nil {
 		t.Fatal(err)

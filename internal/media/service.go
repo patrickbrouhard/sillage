@@ -87,19 +87,14 @@ func (s *Service) source(ctx context.Context, videoID video.VideoID, sourceID vi
 	if videoID <= 0 || sourceID <= 0 {
 		return video.VideoSource{}, video.ErrInvalidInput
 	}
-	v, err := s.videos.Get(ctx, videoID)
+	source, err := s.videos.GetMediaSource(ctx, videoID, sourceID)
 	if err != nil {
 		return video.VideoSource{}, err
 	}
-	for _, source := range v.Sources {
-		if source.ID == sourceID {
-			if source.Provider != "youtube" {
-				return video.VideoSource{}, ErrUnsupported
-			}
-			return source, nil
-		}
+	if source.Provider != "youtube" {
+		return video.VideoSource{}, ErrUnsupported
 	}
-	return video.VideoSource{}, video.ErrVideoSourceNotFound
+	return source, nil
 }
 
 // Get ne fait aucun accès distant ; une référence disque cassée reste une erreur de consultation.
@@ -308,7 +303,7 @@ func (s *Service) Delete(ctx context.Context, videoID video.VideoID, id int64) e
 	if videoID <= 0 || id <= 0 {
 		return video.ErrInvalidInput
 	}
-	if _, err := s.videos.Get(ctx, videoID); err != nil {
+	if err := s.videos.RequireVideo(ctx, videoID); err != nil {
 		return err
 	}
 	s.mu.Lock()
@@ -438,7 +433,7 @@ func (s *Service) Open(ctx context.Context, videoID video.VideoID, id int64) (Fi
 	if videoID <= 0 || id <= 0 {
 		return File{}, nil, video.ErrInvalidInput
 	}
-	if _, err := s.videos.Get(ctx, videoID); err != nil {
+	if err := s.videos.RequireVideo(ctx, videoID); err != nil {
 		return File{}, nil, err
 	}
 	s.mu.Lock()

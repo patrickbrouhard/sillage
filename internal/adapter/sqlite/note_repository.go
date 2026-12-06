@@ -126,10 +126,12 @@ func storedNote(id video.VideoID, content, created, updated string, revision int
 	return note.Note{VideoID: id, Revision: revision, ContentMD: content, CreatedAt: createdAt, UpdatedAt: updatedAt}, nil
 }
 
-// requireVideo vérifie le parent sous le verrou de la transaction d'écriture.
-func requireVideo(ctx context.Context, tx *sql.Tx, id video.VideoID) error {
+// requireVideo vérifie le parent dans le contexte de lecture ou d'écriture fourni.
+func requireVideo(ctx context.Context, reader interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, id video.VideoID) error {
 	var found int
-	err := tx.QueryRowContext(ctx, "SELECT 1 FROM videos WHERE id = ?", id).Scan(&found)
+	err := reader.QueryRowContext(ctx, "SELECT 1 FROM videos WHERE id = ?", id).Scan(&found)
 	if errors.Is(err, sql.ErrNoRows) {
 		return video.ErrVideoNotFound
 	}

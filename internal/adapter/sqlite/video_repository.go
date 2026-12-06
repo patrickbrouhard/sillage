@@ -138,6 +138,49 @@ func (r *VideoRepository) Get(ctx context.Context, id video.VideoID) (video.Vide
 	return r.read(ctx, "v.id = ?", id)
 }
 
+// RequireVideo vérifie le parent sans charger l'agrégat.
+func (r *VideoRepository) RequireVideo(ctx context.Context, id video.VideoID) error {
+	return requireVideo(ctx, r.db, id)
+}
+
+// GetMediaSource lit la provenance et la durée requises pour servir ou acquérir un média.
+func (r *VideoRepository) GetMediaSource(ctx context.Context, id video.VideoID, sourceID video.VideoSourceID) (video.VideoSource, error) {
+	var present sql.NullInt64
+	var provider, externalID, canonicalURL sql.NullString
+	var duration *int64
+
+	// La jointure distingue le parent absent de la source absente ou étrangère dans une seule lecture.
+	err := r.db.QueryRowContext(ctx, `
+		SELECT
+			s.id,
+			s.provider,
+			s.external_id,
+			s.canonical_url,
+			s.duration_ms
+		FROM videos v
+		LEFT JOIN video_sources s
+			ON s.video_id = v.id AND s.id = ?
+		WHERE v.id = ?
+	`, sourceID, id).Scan(&present, &provider, &externalID, &canonicalURL, &duration)
+	if errors.Is(err, sql.ErrNoRows) {
+		return video.VideoSource{}, video.ErrVideoNotFound
+	}
+	if err != nil {
+		return video.VideoSource{}, err
+	}
+	if !present.Valid {
+		return video.VideoSource{}, video.ErrVideoSourceNotFound
+	}
+	return video.VideoSource{
+		ID:           sourceID,
+		VideoID:      id,
+		Provider:     provider.String,
+		ExternalID:   externalID.String,
+		CanonicalURL: canonicalURL.String,
+		DurationMS:   duration,
+	}, nil
+}
+
 // FindBySource retrouve la vidéo entière via une identité externe renseignée.
 func (r *VideoRepository) FindBySource(ctx context.Context, provider, externalID string) (video.Video, error) {
 	if externalID == "" {
