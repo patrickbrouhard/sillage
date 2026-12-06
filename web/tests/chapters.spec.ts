@@ -366,3 +366,57 @@ test('ponctuation groupée — What is Go? et les titres littéraux restent dans
       .toEqual({ command: 'seek', seconds, allowSeekAhead: true })
   }
 })
+
+test('échappement ciblé — soulignement intramot compact et délimiteurs littéraux', async ({ page, request }) => {
+  const { editor, trigger, panel, readNote, destination } = await openChapters(page, request, 'trlpchintrw')
+  const label = '1:23 — Comprendre snake_case'
+  await editor.click()
+  await editor.press('Control+End')
+  await trigger.click()
+  await panel.getByRole('button', { name: 'Insérer Comprendre snake_case à 1:23 dans la note', exact: true }).click()
+  const first = 'alpha omega [' + label + '](' + destination(83250) + ')'
+  await expect.poll(async () => (await readNote()).content_md).toBe(first)
+  await editor.press('Control+Home')
+  await expect(editor.locator('.cm-temporal-reference')).toHaveText('◷' + label)
+
+  await editor.press('Control+End')
+  await trigger.click()
+  await panel.getByRole('button', { name: 'Insérer _test_ à 1:30 dans la note', exact: true }).click()
+  await expect.poll(async () => (await readNote()).content_md)
+    .toBe(first + ' [1:30 — \\_test\\_](' + destination(90000) + ')')
+
+  await page.getByRole('button', { name: 'Lecture', exact: true }).click()
+  await expect(page.getByText('Chargement du lecteur YouTube…')).toHaveCount(0)
+  const reading = page.getByLabel('Lecture de la note')
+  const literal = reading.getByRole('button', { name: '1:30 — _test_', exact: true })
+  await expect(literal).toBeVisible()
+  await expect(literal.locator('em')).toHaveCount(0)
+  await reading.getByRole('button', { name: label, exact: true }).click()
+  expect(await page.evaluate(() => window.youtubeTest.players.at(-1)!.navigationCalls.at(-1)))
+    .toEqual({ command: 'seek', seconds: 83.25, allowSeekAhead: true })
+})
+
+test('échappement ciblé — le domaine internationalisé du sommaire reste littéral', async ({ page, request }) => {
+  const { editor, trigger, panel } = await openChapters(page, request, 'trlpchintl1')
+  await editor.click()
+  await editor.press('Control+End')
+  await trigger.click()
+  await panel.getByRole('button', { name: 'Insérer tous les chapitres dans la note' }).click()
+  await page.getByRole('button', { name: 'Lecture', exact: true }).click()
+  await expect(page.getByText('Chargement du lecteur YouTube…')).toHaveCount(0)
+
+  const row = page.getByLabel('Lecture de la note').getByRole('listitem').filter({ hasText: 'Site https://école.fr' })
+  // Lire le texte après le contrôle temporel, dont le libellé d'aide est masqué visuellement.
+  await expect(row).toBeVisible()
+  expect(await row.evaluate(element => {
+    const title = document.createRange()
+    title.setStartAfter(element.querySelector(':scope > span')!)
+    title.setEndAfter(element.lastChild!)
+    return title.toString()
+  })).toBe(' — Site https://école.fr')
+  await expect(row.getByRole('link')).toHaveCount(0)
+  await expect(row.getByRole('button')).toHaveCount(1)
+  await row.getByRole('button', { name: '1:50', exact: true }).click()
+  expect(await page.evaluate(() => window.youtubeTest.players.at(-1)!.navigationCalls.at(-1)))
+    .toEqual({ command: 'seek', seconds: 110.125, allowSeekAhead: true })
+})

@@ -86,6 +86,12 @@ def main():
             {"start_time": 100, "title": "*Go* _test_ ~old~ `code` via <doc> &amp; [docs](https://example.test)"},
             {"start_time": 110, "title": "https://example.test www.example.test dev@example.test"},
         ]
+    elif external_id.startswith(("trlpchintr", "trlpchintl")):
+        metadata["chapters"] = [
+            {"start_time": 83.25, "title": "Comprendre snake_case"},
+            {"start_time": 90, "title": "_test_"},
+            {"start_time": 110.125, "title": "Site https://école.fr"},
+        ]
     elif external_id.startswith("trlpch"):
         metadata["chapters"] = [
             {"start_time": 0, "title": "Introduction"},

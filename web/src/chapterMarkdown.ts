@@ -11,15 +11,20 @@ export function chapterTitle(chapter: Chapter, index: number): string {
 function escapeInlineTitle(title: string): string {
   // Les liens, le code et l'emphase peuvent se former au milieu du texte.
   // Une esperluette ou un chevron ordinaires ne requièrent pas d'échappement.
-  return title.replace(/[\\[\]*_`~]|<(?=\S)|&(?=(?:#[xX][\da-fA-F]+|#\d+|[A-Za-z][A-Za-z\d]*);)/g, '\\$&')
+  // Encadrée de caractères de mot, une suite de soulignements ne délimite aucune emphase.
+  return title.replace(
+    /(?<=[\p{L}\p{M}\p{N}])(_+)(?=[\p{L}\p{M}\p{N}])|[\\[\]*_`~]|<(?=\S)|&(?=(?:#[xX][\da-fA-F]+|#\d+|[A-Za-z][A-Za-z\d]*);)/gu,
+    (marker, insideWord: string | undefined) => insideWord ?? '\\' + marker,
+  )
 }
 
 /** Garde les adresses en texte dans la liste, hors du libellé déjà lié. */
 function escapeListTitle(title: string): string {
   // GFM peut relire le texte après le décodage des antislashs et des entités.
   // Un commentaire coupe le texte pour cette détection et reste invisible en Lecture.
+  // Couper dès le préfixe Web couvre aussi les domaines internationalisés.
   return escapeInlineTitle(title).replace(
-    /(?<![\p{L}\p{N}])(?:https?(?=:\/\/[\w-])|www(?=\.[\w-]))|(?<=[\w.+-])@(?=[\w-]+\.[\w-]+)/giu,
+    /(?<![\p{L}\p{N}])(?:https?(?=:\/\/\S)|www(?=\.\S))|(?<=[\w.+-])@(?=[\w-]+\.[\w-]+)/giu,
     marker => marker === '@' ? '<!---->@' : marker + '<!---->',
   )
 }
