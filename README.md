@@ -257,7 +257,7 @@ curl http://127.0.0.1:8080/api/v1/videos/42
 
 `POST` accepte un objet `{"url":"…"}` de **16 Kio maximum**. Une création renvoie un en-tête `Location: /api/v1/videos/{id}`. Une vidéo connue reste inchangée : le réajout ne rafraîchit pas ses métadonnées ou associations. L'identité d'une source YouTube est déterminée par `(provider, external_id)`, pas par la forme de son URL.
 
-Exemple de représentation (valeurs illustratives) :
+Exemple de représentation détaillée (valeurs illustratives) :
 
 ```json
 {
@@ -272,7 +272,12 @@ Exemple de représentation (valeurs illustratives) :
     "description": null,
     "publisher": {"id": 7, "name": "Exemple de chaîne"},
     "duration_ms": 1025000,
-    "thumbnail_url": null
+    "thumbnail_url": null,
+    "chapter_status": "available",
+    "chapters": [
+      {"start_ms": 0, "end_ms": 754250, "title": "Introduction"},
+      {"start_ms": 754250, "end_ms": 1025000, "title": "Installation [Linux]"}
+    ]
   }],
   "tags": [],
   "person_ids": []
@@ -280,6 +285,39 @@ Exemple de représentation (valeurs illustratives) :
 ```
 
 La liste est ordonnée par `created_at DESC, id DESC`, les sources et tags suivant des ordres stables par ID. `publisher` peut être `null` ; il remplace l'ancien champ `creator`. `person_ids` représente uniquement les associations **directes** à la vidéo. Une liste vide renvoie `{"videos":[]}`.
+
+### Chapitres d’une source
+
+`GET /api/v1/videos/{id}` et les réponses d’ajout exposent `chapter_status` et `chapters`
+pour chaque source. `chapters` est toujours un tableau, par début croissant.
+Chaque entrée comporte `start_ms`, `end_ms` et `title`. Les deux derniers champs acceptent `null`.
+
+| `chapter_status` | Signification | `chapters` |
+| --- | --- | --- |
+| `unchecked` | Aucun résultat exploitable n’a encore été acquis | `[]` |
+| `none` | Une extraction valide a confirmé l’absence de chapitres | `[]` |
+| `available` | Un chapitrage valide a été acquis | Tableau non vide |
+
+Le détail utilise le stockage local. Les listes et résultats de recherche omettent les champs
+de chapitrage. Réajouter une source connue conserve son chapitrage publié.
+
+`POST /api/v1/videos/{video_id}/sources/{source_id}/chapters` actualise les chapitres de cette
+source. Utiliser la session Web et le jeton CSRF, sans corps. Le serveur utilise l’URL stockée
+et vérifie l’identité externe. Un succès retourne `200` avec `chapter_status` et `chapters`,
+y compris lorsque le nouveau résultat est `none`.
+
+| Échec | Signification |
+| --- | --- |
+| `400 bad_request` | Identifiant vidéo ou source invalide |
+| `404 video_not_found` | Vidéo introuvable |
+| `404 video_source_not_found` | Source absente de la vidéo demandée |
+| `409 chapters_busy` | Actualisation en cours pour cette source |
+| `409 video_busy` | Suppression de la vidéo en cours |
+| `502 metadata_fetch_failed` | Acquisition en échec, identité divergente ou chapitres incohérents |
+| `504 metadata_fetch_timeout` | Délai d’acquisition dépassé |
+| `500 internal_error` | Échec interne, notamment de persistance ou de lancement du fournisseur |
+
+Une tentative en échec conserve le dernier résultat publié et les autres données de la fiche.
 
 ### Suppression définitive d'une vidéo
 
@@ -293,7 +331,7 @@ La liste est ordonnée par `created_at DESC, id DESC`, les sources et tags suiva
 | `400 bad_request` | Identifiant invalide |
 | `500 internal_error` | Résultat non confirmé ; ne pas en déduire une absence d'effet |
 
-La suppression retire toutes les sources, note, transcriptions, captures, médias locaux, reprises,
+La suppression retire toutes les sources, chapitres, note, transcriptions, captures, médias locaux, reprises,
 associations directes et document FTS de la vidéo. Tags, publishers et personnes restent conservés.
 Les références et citations dans les autres notes ne sont pas modifiées.
 

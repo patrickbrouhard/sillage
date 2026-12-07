@@ -62,10 +62,12 @@ type Repository interface {
 	Delete(context.Context, int64) error
 }
 
-// VideoReader vérifie l'appartenance de la source sans dépendre du transport.
+// VideoReader fournit les vérifications et la provenance nécessaires aux opérations média.
 type VideoReader interface {
-	// Get fournit les sources de la vidéo propriétaire.
-	Get(context.Context, video.VideoID) (video.Video, error)
+	// RequireVideo distingue une vidéo absente d'un fichier absent ou étranger.
+	RequireVideo(context.Context, video.VideoID) error
+	// GetMediaSource vérifie le couple vidéo/source et fournit sa provenance et sa durée.
+	GetMediaSource(context.Context, video.VideoID, video.VideoSourceID) (video.VideoSource, error)
 }
 
 // Acquired décrit le fichier validé media.<Format> dans la zone temporaire.

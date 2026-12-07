@@ -355,7 +355,7 @@ Questions ouvertes :
 
 ### 7.2 Résultats et provenance
 
-Fonctions candidates : résumés, suggestions de tags, chapitrage, questions/réponses, extraction d'informations et enrichissement des transcriptions.
+Fonctions candidates : résumés, suggestions de tags, chapitrage généré, questions/réponses, extraction d'informations et enrichissement des transcriptions.
 
 Questions ouvertes :
 

@@ -132,3 +132,11 @@ func WithDeletion(next http.Handler, service handlers.DeletionService) http.Hand
 	r.Mount("/", next)
 	return r
 }
+
+// WithChapters expose l’actualisation sous la frontière commune des mutations Web.
+func WithChapters(next http.Handler, service handlers.ChapterService, timeout time.Duration) http.Handler {
+	r := chi.NewRouter()
+	r.Post("/api/v1/videos/{video_id}/sources/{source_id}/chapters", handlers.RefreshChapters(service, timeout))
+	r.Mount("/", next)
+	return r
+}

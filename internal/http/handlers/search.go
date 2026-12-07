@@ -65,7 +65,7 @@ func (h *SearchHandler) Get(w http.ResponseWriter, r *http.Request) {
 	}
 	items := make([]item, 0, len(result.Results))
 	for _, result := range result.Results {
-		items = append(items, item{toVideoResponse(result.Video), result.NoteExcerpt, result.Sources})
+		items = append(items, item{toVideoResponse(result.Video, false), result.NoteExcerpt, result.Sources})
 	}
 	writeJSON(w, r, 200, struct {
 		Results []item `json:"results"`

@@ -14,10 +14,12 @@ import { IconButton } from './IconButton'
 
 const MarkdownReading = lazy(() => import('./MarkdownReading').then(module => ({ default: module.MarkdownReading })))
 
-/** Expose seulement l'insertion de citation à la fiche, sans reconstruire la session. */
+/** Expose les commandes d'insertion à la fiche, sans reconstruire la session. */
 export interface VideoNoteHandle {
   /** Refuse la lecture ou une session indisponible avant toute modification. */
   insertCitation(markdown: string): void
+  /** Insère une référence ou un sommaire dans la session courante. */
+  insertChapter(markdown: string, block: boolean): void
   /** Réinsère un asset disponible de cette vidéo via la session courante. */
   insertAsset(asset: Asset): void
   /** Rend le focus à l'emplacement après une insertion mobile réussie. */
@@ -79,6 +81,11 @@ export function VideoNote({
       setImageInsertions(value => value + 1)
     },
     focusInsertion() { editor.current?.focusInsertion() },
+    insertChapter(markdown, block) {
+      if (reading) throw new Error('Passez en Édition pour insérer des chapitres.')
+      if (!editor.current || initial?.version !== state.editorVersion) throw new Error('La note n’est pas disponible. Réessayez une fois prête.')
+      editor.current.insertChapter(markdown, block, onReveal)
+    },
     insertCitation(markdown) {
       if (reading) throw new Error('Passez en Édition, placez le curseur dans la note, puis recommencez la sélection de transcription.')
       if (!editor.current) throw new Error('La note n’est pas disponible. Recommencez la sélection une fois prête.')

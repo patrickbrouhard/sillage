@@ -36,4 +36,5 @@ type VideoSource struct {
 	// DurationMS vaut nil lorsque la durée est inconnue, notamment pour un direct.
 	DurationMS   *int64
 	ThumbnailURL string
+	Chapters     ChapterSet
 }

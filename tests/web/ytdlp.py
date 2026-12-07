@@ -78,6 +78,32 @@ def main():
         metadata["automatic_captions"]["fr-orig"] = [{"ext": "json3", "url": "https://example.test/fr"}]
     if external_id.startswith("tr-ambigu"):
         metadata["automatic_captions"]["en-orig"] = [{"ext": "json3", "url": "https://example.test/en"}]
+    if external_id.startswith("trlpchpun"):
+        metadata["chapters"] = [
+            {"start_time": 30.25, "title": "Installation [Linux]"},
+            {"start_time": 83.25, "title": "What is Go?"},
+            {"start_time": 90, "title": "What's new - Go 1.2 (beta): 100%!"},
+            {"start_time": 100, "title": "*Go* _test_ ~old~ `code` via <doc> &amp; [docs](https://example.test)"},
+            {"start_time": 110, "title": "https://example.test www.example.test dev@example.test"},
+        ]
+    elif external_id.startswith(("trlpchintr", "trlpchintl")):
+        metadata["chapters"] = [
+            {"start_time": 83.25, "title": "Comprendre snake_case"},
+            {"start_time": 90, "title": "_test_"},
+            {"start_time": 110.125, "title": "Site https://école.fr"},
+        ]
+    elif external_id.startswith("trlpch"):
+        metadata["chapters"] = [
+            {"start_time": 0, "title": "Introduction"},
+            {"start_time": 12.5, "end_time": 20, "title": "Découverte"},
+            {"start_time": 30.25, "title": "Installation [Linux]"},
+        ]
+    # Le POST d'actualisation utilise l'URL canonique persistée, différente de l'URL courte d'import.
+    if external_id in ("trlpchlocal", "trlpchyoutu") and url.hostname == "www.youtube.com":
+        metadata["title"] = "Titre distant modifié"
+        metadata["chapters"] = [{"start_time": 0.75, "end_time": 1, "title": "Nouvelle liste"}]
+    if external_id.startswith("trchbad"):
+        metadata["chapters"] = {"invalid": True}
     print(json.dumps(metadata))
 
 

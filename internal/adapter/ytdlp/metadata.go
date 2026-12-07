@@ -20,6 +20,7 @@ type metadata struct {
 	Channel           string                     `json:"channel"`
 	ChannelID         string                     `json:"channel_id"`
 	Uploader          string                     `json:"uploader"`
+	Chapters          json.RawMessage            `json:"chapters"`
 	Duration          *float64                   `json:"duration"`
 	Thumbnail         string                     `json:"thumbnail"`
 	Formats           []audioFormat              `json:"formats"`
@@ -64,6 +65,7 @@ func parseMetadata(data []byte) (video.VideoSource, error) {
 		Publisher:             publisher,
 		DurationMS:            durationMS,
 		ThumbnailURL:          raw.Thumbnail,
+		Chapters:              parseChapters(raw.Chapters, durationMS),
 		OriginalAudioLanguage: originalLanguage,
 	}, nil
 }

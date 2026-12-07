@@ -51,7 +51,7 @@ func assetDTO(a asset.Asset) assetResponse {
 // Start accepte une intention idempotente par request_id, distinct de la déduplication métier.
 func (h *AssetHandler) Start(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	videoID, sourceID, ok := transcriptIDs(w, r)
+	videoID, sourceID, ok := videoSourceIDs(w, r)
 	if !ok {
 		return
 	}

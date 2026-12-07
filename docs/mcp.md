@@ -106,7 +106,16 @@ Le client peut choisir la première vidéo puis une de ses sources, sans imposer
 Entrée : `{"video_id":42}`.
 
 Sortie : `{id, created_at, sources, tags, person_ids}`.
-Les sources reprennent les champs compacts et leur `description` complète.
+Les sources reprennent les champs compacts, leur `description` complète et leur chapitrage local.
+`chapter_status` vaut `unchecked` sans résultat exploitable, `none` après une extraction valide
+sans chapitre, ou `available` pour une liste non vide. `chapters` est toujours un tableau ordonné
+par `start_ms` croissant. Chaque entrée contient `start_ms`, `end_ms` et `title`.
+Les deux derniers champs acceptent `null`. Ce détail utilise la permission existante de
+`get_video` et peut être lu avant tout téléchargement ou toute transcription.
+
+La lecture consulte uniquement le stockage local. Une fiche, chapitres compris, reste soumise à la
+limite de réponse de **8 Mio**. Un dépassement renvoie `response_too_large` pour le résultat
+entier. Les sources compactes de `search_videos` gardent leur contrat.
 Les associations directes de personnes sont celles déjà chargées par `GetVideo`.
 Le publisher appartient à sa source ; ses relations ne deviennent pas des tags
 ou personnes directs de la vidéo.

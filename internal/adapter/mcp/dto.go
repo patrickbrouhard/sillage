@@ -49,7 +49,15 @@ type sourceDTO struct {
 	OriginalAudioLanguage string              `json:"original_audio_language"`
 }
 
+type chapterDTO struct {
+	StartMS int64   `json:"start_ms"`
+	EndMS   *int64  `json:"end_ms"`
+	Title   *string `json:"title"`
+}
+
 type fullSourceDTO struct {
+	ChapterStatus video.ChapterStatus `json:"chapter_status"`
+	Chapters      []chapterDTO        `json:"chapters"`
 	sourceDTO
 	Description string `json:"description"`
 }

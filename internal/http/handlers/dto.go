@@ -14,6 +14,7 @@ type videoResponse struct {
 }
 
 type videoSourceResponse struct {
+	*chapterResponse
 	ID           int64                    `json:"id"`
 	Provider     string                   `json:"provider"`
 	ExternalID   *string                  `json:"external_id"`
@@ -34,7 +35,7 @@ type videoListResponse struct {
 	Videos []videoResponse `json:"videos"`
 }
 
-func toVideoResponse(v video.Video) videoResponse {
+func toVideoResponse(v video.Video, detailed bool) videoResponse {
 	result := videoResponse{ID: int64(v.ID), CreatedAt: v.CreatedAt.UTC(), Sources: make([]videoSourceResponse, 0, len(v.Sources))}
 	result.Tags = toTagResponses(v.Tags)
 	result.PersonIDs = append([]video.PersonID{}, v.PersonIDs...)
@@ -43,12 +44,17 @@ func toVideoResponse(v video.Video) videoResponse {
 		if s.Publisher != nil {
 			publisher = &sourcePublisherResponse{ID: s.Publisher.ID, Name: optionalText(s.Publisher.Name)}
 		}
-		result.Sources = append(result.Sources, videoSourceResponse{
+		source := videoSourceResponse{
 			ID: int64(s.ID), Provider: s.Provider, ExternalID: optionalText(s.ExternalID),
 			CanonicalURL: optionalText(s.CanonicalURL), Title: s.Title,
 			Description: optionalText(s.Description), Publisher: publisher,
 			DurationMS: s.DurationMS, ThumbnailURL: optionalText(s.ThumbnailURL),
-		})
+		}
+		if detailed {
+			chapters := toChapterResponse(s.Chapters)
+			source.chapterResponse = &chapters
+		}
+		result.Sources = append(result.Sources, source)
 	}
 	return result
 }

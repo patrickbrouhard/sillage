@@ -358,13 +358,33 @@ func TestAvailableWaitsForFinalization(t *testing.T) {
 // fixedVideos fournit uniquement les identités nécessaires au service testé.
 type fixedVideos []video.Video
 
-func (v fixedVideos) Get(_ context.Context, id video.VideoID) (video.Video, error) {
+func (v fixedVideos) find(id video.VideoID) (video.Video, error) {
 	for _, item := range v {
 		if item.ID == id {
 			return item, nil
 		}
 	}
 	return video.Video{}, video.ErrVideoNotFound
+}
+
+// RequireVideo signale les parents connus du double de lecture.
+func (v fixedVideos) RequireVideo(_ context.Context, id video.VideoID) error {
+	_, err := v.find(id)
+	return err
+}
+
+// GetMediaSource reproduit les erreurs d'appartenance du port.
+func (v fixedVideos) GetMediaSource(_ context.Context, id video.VideoID, sourceID video.VideoSourceID) (video.VideoSource, error) {
+	item, err := v.find(id)
+	if err != nil {
+		return video.VideoSource{}, err
+	}
+	for _, source := range item.Sources {
+		if source.ID == sourceID {
+			return source, nil
+		}
+	}
+	return video.VideoSource{}, video.ErrVideoSourceNotFound
 }
 
 func TestMediaAnomalyDoesNotPreventServiceCreation(t *testing.T) {

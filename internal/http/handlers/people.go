@@ -376,7 +376,7 @@ func (h *PeopleHandler) PersonVideos(w http.ResponseWriter, r *http.Request) {
 func writeVideos(w http.ResponseWriter, r *http.Request, items []video.Video) {
 	result := videoListResponse{Videos: make([]videoResponse, 0, len(items))}
 	for _, v := range items {
-		result.Videos = append(result.Videos, toVideoResponse(v))
+		result.Videos = append(result.Videos, toVideoResponse(v, false))
 	}
 	writeJSON(w, r, 200, result)
 }

@@ -117,6 +117,11 @@ func (r *VideoRepository) Create(ctx context.Context, v video.Video) (video.Vide
 		}
 		source.ID = video.VideoSourceID(sourceID)
 		source.VideoID = created.ID
+		if source.Chapters.State() != video.ChaptersUnchecked || len(source.Chapters.Items) != 0 {
+			if err := replaceChapters(ctx, tx, created.ID, source.ID, source.Chapters); err != nil {
+				return video.Video{}, err
+			}
+		}
 		created.Sources = append(created.Sources, source)
 	}
 	if err := rebuildSearchVideo(ctx, tx, created.ID); err != nil {
@@ -131,6 +136,49 @@ func (r *VideoRepository) Create(ctx context.Context, v video.Video) (video.Vide
 // Get relit une vidéo avec toutes ses sources, ordonnées par identité interne.
 func (r *VideoRepository) Get(ctx context.Context, id video.VideoID) (video.Video, error) {
 	return r.read(ctx, "v.id = ?", id)
+}
+
+// RequireVideo vérifie le parent sans charger l'agrégat.
+func (r *VideoRepository) RequireVideo(ctx context.Context, id video.VideoID) error {
+	return requireVideo(ctx, r.db, id)
+}
+
+// GetMediaSource lit la provenance et la durée requises pour servir ou acquérir un média.
+func (r *VideoRepository) GetMediaSource(ctx context.Context, id video.VideoID, sourceID video.VideoSourceID) (video.VideoSource, error) {
+	var present sql.NullInt64
+	var provider, externalID, canonicalURL sql.NullString
+	var duration *int64
+
+	// La jointure distingue le parent absent de la source absente ou étrangère dans une seule lecture.
+	err := r.db.QueryRowContext(ctx, `
+		SELECT
+			s.id,
+			s.provider,
+			s.external_id,
+			s.canonical_url,
+			s.duration_ms
+		FROM videos v
+		LEFT JOIN video_sources s
+			ON s.video_id = v.id AND s.id = ?
+		WHERE v.id = ?
+	`, sourceID, id).Scan(&present, &provider, &externalID, &canonicalURL, &duration)
+	if errors.Is(err, sql.ErrNoRows) {
+		return video.VideoSource{}, video.ErrVideoNotFound
+	}
+	if err != nil {
+		return video.VideoSource{}, err
+	}
+	if !present.Valid {
+		return video.VideoSource{}, video.ErrVideoSourceNotFound
+	}
+	return video.VideoSource{
+		ID:           sourceID,
+		VideoID:      id,
+		Provider:     provider.String,
+		ExternalID:   externalID.String,
+		CanonicalURL: canonicalURL.String,
+		DurationMS:   duration,
+	}, nil
 }
 
 // FindBySource retrouve la vidéo entière via une identité externe renseignée.
@@ -157,16 +205,25 @@ func (r *VideoRepository) ListByTag(ctx context.Context, tagID video.TagID) ([]v
 	)`, tagID)
 }
 
-// read retrouve un agrégat avec le même décodage que la bibliothèque.
+// read charge le détail dans un instantané commun, sans réserver le verrou d’écriture.
 func (r *VideoRepository) read(ctx context.Context, predicate string, args ...any) (video.Video, error) {
-	videos, err := r.query(ctx, predicate, args...)
+	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return video.Video{}, err
+	}
+	defer tx.Rollback()
+	videos, err := queryVideos(ctx, tx, predicate, args...)
 	if err != nil {
 		return video.Video{}, err
 	}
 	if len(videos) == 0 {
 		return video.Video{}, video.ErrVideoNotFound
 	}
-	return videos[0], nil
+	v := videos[0]
+	if err := readChapters(ctx, tx, &v); err != nil {
+		return video.Video{}, err
+	}
+	return v, tx.Commit()
 }
 
 // query regroupe les lignes jointes dans l'ordre du contrat de bibliothèque.

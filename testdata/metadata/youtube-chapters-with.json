@@ -1,0 +1,33 @@
+{
+  "extractor_key": "Youtube",
+  "id": "UF8uR6Z6KLc",
+  "title": "Steve Jobs' 2005 Stanford Commencement Address",
+  "duration": 904,
+  "chapters": [
+    {
+      "start_time": 0,
+      "title": "Intro",
+      "end_time": 110
+    },
+    {
+      "start_time": 110,
+      "title": "College",
+      "end_time": 338
+    },
+    {
+      "start_time": 338,
+      "title": "Love Loss",
+      "end_time": 544
+    },
+    {
+      "start_time": 544,
+      "title": "Death",
+      "end_time": 788
+    },
+    {
+      "start_time": 788,
+      "title": "The Whole Earth Catalog",
+      "end_time": 904
+    }
+  ]
+}

@@ -26,7 +26,7 @@ func NewPlaybackHandler(service PlaybackService) *PlaybackHandler {
 
 // Get retourne explicitement null en l'absence de point de reprise.
 func (h *PlaybackHandler) Get(w http.ResponseWriter, r *http.Request) {
-	videoID, sourceID, ok := transcriptIDs(w, r)
+	videoID, sourceID, ok := videoSourceIDs(w, r)
 	if !ok {
 		return
 	}
@@ -42,7 +42,7 @@ func (h *PlaybackHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 // Put exige le champ position_ms ; null demande l'effacement, zéro reste valide.
 func (h *PlaybackHandler) Put(w http.ResponseWriter, r *http.Request) {
-	videoID, sourceID, ok := transcriptIDs(w, r)
+	videoID, sourceID, ok := videoSourceIDs(w, r)
 	if !ok {
 		return
 	}

@@ -64,19 +64,41 @@ Le transport Streamable HTTP stateless, ses limites et ses contrats sont défini
 
 ### 2.1 Vidéos et métadonnées
 
-Le service `AddVideo` extrait une source normalisée **avant** d'ouvrir la transaction de création. Il recherche `(provider, external_id)` : si la source existe, il restitue la vidéo existante **sans rafraîchir implicitement** titre, miniature, description, publisher ou autres associations ; sinon il crée `Video` et `VideoSource` atomiquement.
+Le service `AddVideo` extrait une source normalisée **avant** d'ouvrir la transaction de création. Il recherche `(provider, external_id)` : si la source existe, il restitue la vidéo existante **sans rafraîchir implicitement** titre, miniature, description, chapitres, publisher ou autres associations ; sinon il crée `Video` et `VideoSource` atomiquement.
 
 ```text
 URL → MetadataProvider.Extract → source normalisée
                                   │
                          FindBySource(provider, external_id)
                           ├─ existante → Video existante
-                          └─ absente → transaction Video + VideoSource
+                          └─ absente → transaction Video + VideoSource + chapitres
 ```
 
 La contrainte unique SQLite tranche la concurrence même si deux requêtes ont constaté une absence simultanément. Les services de lecture/liste utilisent des ports spécialisés tels que `VideoRepository`, qui exposent des erreurs métier stables plutôt que des erreurs SQL brutes.
 
 L'adapter `yt-dlp` connaît les options CLI et les champs des formats externes ; le service ne les connaît pas. Le modèle n'impose pas la présence d'une URL canonique ou d'un external ID à tous les futurs providers, même si ces informations sont nécessaires pour YouTube.
+
+Les chapitres proviennent du champ `chapters` de la même commande yt-dlp que les métadonnées
+principales. L'adapter arrondit les secondes en millisecondes, dans le domaine des entiers exacts
+du navigateur. Il valide l'ordre et les intervalles puis complète une fin absente par le début
+suivant ou par la durée de cette extraction. Un champ mal formé laisse la source en `unchecked`
+lorsque l'import principal réussit. La migration 0019 initialise les sources existantes en
+`unchecked` sans acquisition.
+
+L'actualisation Web vérifie la vidéo et la source, réserve un usage partagé auprès de
+`video.Activity` et exclut une seconde acquisition sur le même ID source. Des sources distinctes
+peuvent être acquises simultanément. L'extraction se fait hors transaction SQL. Après contrôle
+de l'identité externe, une transaction courte remplace l'état et toutes les lignes de la source.
+Une erreur d'écriture annule la publication. La purge supprime les chapitres avec les autres
+enfants de la source.
+
+Le détail REST et `get_video` lisent localement les relations et le chapitrage pendant la même
+transaction de lecture SQLite. État et lignes sont chargés par une jointure dédiée par source,
+sans produit avec les tags ou les personnes. La bibliothèque et les résultats de recherche
+évitent cette lecture. Le service média vérifie le parent par son ID pour ouvrir ou supprimer
+un fichier. Pour les téléchargements, il lit la provenance de la seule source demandée dans
+la vidéo. Ces vérifications couvrent aussi les requêtes Range et la consultation périodique
+de l'état, à partir de requêtes SQLite qui n'accèdent pas au chapitrage.
 
 ### 2.2 Publishers, personnes et tags
 

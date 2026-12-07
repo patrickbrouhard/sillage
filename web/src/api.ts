@@ -12,8 +12,21 @@ export interface CatalogTag extends Tag {
   person_count: number
 }
 
+/** Intervalle ordonné sur la timeline de sa source. */
+export interface Chapter {
+  start_ms: number
+  end_ms: number | null
+  title: string | null
+}
+
+/** Résultat publié pour une source, y compris les résultats vides. */
+export interface SourceChapters {
+  chapter_status: 'unchecked' | 'none' | 'available'
+  chapters: Chapter[]
+}
+
 /** Métadonnées d'une provenance, distinctes de l'identité de la vidéo. */
-export interface VideoSource {
+export interface VideoSource extends Partial<SourceChapters> {
   id: number
   provider: string
   external_id: string | null
@@ -114,6 +127,26 @@ export async function getVideo(id: string, signal: AbortSignal): Promise<Video> 
     )
   }
   return readVideo(response)
+}
+
+/** Actualise les chapitres d'une source à partir de son URL stockée côté serveur. */
+export async function refreshChapters(videoID: number, sourceID: number, signal: AbortSignal): Promise<SourceChapters> {
+  const response = await apiFetch(`/api/v1/videos/${videoID}/sources/${sourceID}/chapters`, { method: 'POST', signal })
+  if (!response.ok) {
+    const error = await responseError(response, 'Impossible d’actualiser les chapitres. Réessayez.', 'L’identifiant de la source est invalide.')
+    if (error.code === 'metadata_fetch_failed') throw new APIError(error.code, 'YouTube n’a pas fourni de chapitrage exploitable. Réessayez.')
+    if (error.code === 'chapters_busy') throw new APIError(error.code, 'Une actualisation est déjà en cours pour cette source.')
+    if (error.code === 'video_busy') throw new APIError(error.code, 'Cette vidéo est en cours de suppression.')
+    if (error.code === 'video_source_not_found') throw new APIError(error.code, 'Cette source n’est plus disponible pour cette vidéo.')
+    throw error
+  }
+  const result: SourceChapters = await response.json()
+  if (!Array.isArray(result?.chapters) ||
+      (result.chapter_status !== 'none' && result.chapter_status !== 'available') ||
+      (result.chapter_status === 'available') !== (result.chapters.length > 0)) {
+    throw new Error('Le serveur a renvoyé un chapitrage invalide.')
+  }
+  return result
 }
 
 /** Lance un POST unique ; le statut distingue création et réutilisation sans refresh. */

@@ -26,6 +26,7 @@ func TestParseMetadata(t *testing.T) {
 		Description:  "Première ligne.\nDeuxième ligne : été.",
 		DurationMS:   &duration,
 		ThumbnailURL: "https://i.ytimg.com/vi/BaW_jenozKc/hqdefault.jpg",
+		Chapters:     video.ChapterSet{Status: video.ChaptersNone},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %#v, want %#v", got, want)
