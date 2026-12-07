@@ -2,6 +2,12 @@
 
 **Sillage** est une base de connaissances personnelle centrée sur la vidéo. L'application permet de regarder une vidéo, prendre des notes Markdown, conserver des passages horodatés et des captures, puis retrouver les connaissances qui en découlent.
 
+![Espace de travail vidéo de Sillage](https://raw.githubusercontent.com/patrickbrouhard/patrickbrouhard.github.io/master/content/portfolio/sillage/featured.png)
+
+| Bibliothèque | Recherche globale |
+| :---: | :---: |
+| ![Bibliothèque](https://raw.githubusercontent.com/patrickbrouhard/patrickbrouhard.github.io/master/content/portfolio/sillage/bibliotheque.png) | ![Recherche](https://raw.githubusercontent.com/patrickbrouhard/patrickbrouhard.github.io/master/content/portfolio/sillage/recherche.png) |
+
 YouTube est actuellement la source prise en charge. La conception distingue la vidéo comme objet de connaissance (`Video`), sa provenance (`VideoSource`) et son éventuel fichier local (`MediaFile`). Le projet est **self-hosted**, utilisable sans intelligence artificielle et toujours en développement.
 
 > **État du projet :** le socle de travail vidéo est fonctionnel. L’authentification Web locale et OIDC est disponible ; MCP permet la consultation et l’enrichissement avec des clés à permissions ; l’IA intégrée reste à développer. Voir la [roadmap](docs/05-roadmap.md) pour les prochains jalons.
