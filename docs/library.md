@@ -25,6 +25,14 @@ autre que `tag_id`. Un ID valide inconnu donne zéro résultat. L’interface We
 les autres paramètres de navigation dans l’URL et transmet uniquement les paramètres de
 consultation à l’API.
 
+Les zéros initiaux sont acceptés par REST. Dans l’interface, les graphies décimales
+équivalentes désignent un même filtre. Le retrait d’un tag supprime toutes ses
+graphies. L’URL saisie et le nombre d’occurrences transmis servent toujours à la
+validation REST. Le JSON encode les identifiants en nombres. Au-delà de la zone
+d’entiers sûrs de JavaScript, l’URL conserve l’identifiant exact, tandis que le
+navigateur ne peut pas rapprocher cet identifiant d’un nombre JSON susceptible
+d’avoir été arrondi.
+
 Une vidéo doit porter tous les tags sélectionnés via ses associations directes.
 Un publisher correspond dès qu’une source de la vidéo lui est associée. Le titre,
 la durée, le publisher affiché et la miniature de la carte proviennent de la
@@ -113,3 +121,9 @@ L’index `media_files(video_id)` couvre la présence d’un média, y compris s
 source d’origine. La collation et l’évaluation de la note sont calculées à la lecture
 sans projection persistée. La collation, isolée de FTS5 et des clés de tags, utilise
 des instances indépendantes sur les lectures concurrentes.
+
+La migration `0021_publisher_video_index.sql` remplace l’index par compte par
+`video_sources(publisher_id, video_id)`. Les recherches par compte utilisent son
+préfixe et le prédicat d’existence de la bibliothèque sonde les deux colonnes.
+Plusieurs sources peuvent partager ce couple. L’index par vidéo couvre toujours
+le chargement des sources et la sélection de la première source.

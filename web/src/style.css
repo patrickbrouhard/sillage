@@ -985,5 +985,5 @@ html:has(.images-selector:modal, .image-viewer:modal) { overflow: hidden; scroll
 .library-pages { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin-block: 20px; }
 .video-card .publisher a { position: relative; z-index: 2; color: inherit; text-underline-offset: 3px; }
 .video-card .publisher a:hover { color: var(--text); }
-.card-indicators { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; list-style: none; color: var(--muted); }
+.card-indicators { display: flex; align-items: center; gap: 8px; margin: 5px 0 0; padding: 0; list-style: none; color: var(--muted); }
 .card-indicators li { display: flex; position: relative; z-index: 2; }

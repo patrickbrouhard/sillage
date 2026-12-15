@@ -55,6 +55,10 @@ Un agent peut aussi importer cette URL avec `add_video` si le propriétaire lui 
   chacun Tous, Avec et Sans. L’échec de l’un des catalogues laisse l’autre et la grille utilisables.
 - Le champ reçoit le focus à l’ouverture. Flèches et Entrée parcourent et valident les suggestions. Échap ferme d’abord
   les suggestions puis le panneau, avec retour au déclencheur. Le clic extérieur conserve sa destination.
+  Lors d’un défilement extérieur ou d’un redimensionnement, le panneau suit le bouton
+  tant qu’il reste visible. Quand il quitte le viewport, le panneau se ferme. Si le focus était
+  dans le panneau, il passe au contenu sans déplacer la page. Le défilement interne garde le
+  panneau en place. Sur mobile, l’ancrage dégage les critères lorsque la hauteur le permet.
   Les critères restent visibles sous l’en-tête et peuvent être retirés individuellement. Réinitialiser efface tous
   les critères du panneau en conservant le tri.
 - L’URL porte les filtres, le tri et la page. Modifier un filtre ou le tri revient à la première page.
@@ -62,6 +66,8 @@ Un agent peut aussi importer cette URL avec `add_video` si le propriétaire lui 
   restaure la carte visible et son décalage quand elle existe encore, ou la position absolue mémorisée.
   Le logo Sillage ouvre la bibliothèque sans filtre. Après suppression depuis une carte, l’application conserve le
   contexte de départ et ramène la page à la dernière disponible si nécessaire.
+  Le navigateur conserve les 64 positions écrites le plus récemment dans cet onglet.
+  La déconnexion explicite efface ces positions.
 - Bibliothèque vide, filtre sans résultat, page hors résultats, chargement et erreur sont des états distincts.
   Les réponses obsolètes sont annulées ou ignorées. [Contrat de consultation](library.md)
 
@@ -254,10 +260,11 @@ suppression des orphelins historiques non attribuables.
   Un refus ultérieur ne suffit pas à lever une incertitude antérieure.
 - Après confirmation métier, la fiche termine explicitement sa session sans tentative de sauvegarde
   ni dialogue de départ supplémentaire, puis remplace son entrée d'historique par la bibliothèque.
-- Un `204` produit une notification discrète pendant cinq secondes. Un `202` affiche « Vidéo supprimée »
-  avec un nettoyage des fichiers encore incomplet et une action pour le réessayer. Cet état reste
-  attaché à l'entrée de bibliothèque, y compris après rechargement ; la reprise serveur au démarrage
-  reste indépendante de la présence du navigateur.
+- Le résultat de suppression s’affiche dès le retour en bibliothèque, indépendamment de la grille.
+  Un `204` produit une notification pendant cinq secondes. Un `202` laisse un nettoyage incomplet
+  réessayable sur cette entrée, y compris au rechargement. Un réessai terminé après le départ de
+  l’entrée ne modifie pas la navigation ni la notification de destination. La reprise serveur
+  au démarrage reste indépendante de la présence du navigateur.
 - La fermeture du navigateur ne garantit toujours pas la conservation du brouillon en mémoire.
   Une vidéo supprimée depuis un autre onglet ne peut pas être recréée par un PUT tardif.
 

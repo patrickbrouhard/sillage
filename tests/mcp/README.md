@@ -339,7 +339,7 @@ La recette utilise des ports isolés avec la même configuration de proxy ; aucu
 
 Les essais Codex CLI historiques ci-dessus précèdent l'authentification par clés.
 Aucun essai Codex CLI authentifié n'est consigné : il reste à vérifier manuellement
-la connexion avec `bearer_token_env_var`, la découverte des quatre outils avec une clé Lecture seule, une lecture,
+la connexion avec `bearer_token_env_var`, la découverte des sept outils de lecture avec une clé Lecture seule, une lecture,
 puis le refus après révocation et la reconnexion avec une nouvelle clé. En développement,
 utiliser l'URL `http://127.0.0.1:5173/mcp`, conformément à [Clés API](../../docs/api-keys.md).
 Un test SDK Go ou la recette HTTP Vite ne remplace pas cet essai du client Codex.

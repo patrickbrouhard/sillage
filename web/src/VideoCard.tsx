@@ -6,7 +6,7 @@ import { providerLabel } from './videoPresentation'
 
 const indicators = [
   ['has_media', 'Média local enregistré', 'M3 5h18v13H3z M9 22h6 M12 18v4'],
-  ['has_transcript', 'Transcription acquise', 'M3 5h18v14H3z M6 10h5 M14 10h4 M6 14h3 M12 14h6'],
+  ['has_transcript', 'Transcription acquise', 'M4 4h16v13H9l-5 4z M8 8h8 M8 12h6'],
   ['has_note', 'Note non vide', 'M5 3h10l4 4v14H5z M14 3v5h5 M8 12h8 M8 16h6'],
 ] as const
 
