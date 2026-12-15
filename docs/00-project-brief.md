@@ -1,93 +1,48 @@
-# Project brief
-
-> **Nom du projet :** Sillage
-> **Description courte :** base de connaissances personnelle centrée sur la vidéo.
+# Sillage — Vision et principes
 
 ## 1. Vision
 
-L'application permet de transformer le visionnage d'une vidéo en connaissance exploitable et durable.
+Sillage est une base de connaissances personnelle, auto-hébergée et centrée sur la vidéo.
+Elle permet de transformer le visionnage d’une vidéo en connaissances organisées,
+contextualisées dans le temps, recherchables et réutilisables.
 
-Elle ne doit pas être pensée comme un simple gestionnaire de liens YouTube ni comme un outil de téléchargement. Son objet principal est la **vidéo en tant que support de connaissance** : on peut l'ajouter à sa bibliothèque, la regarder, l'annoter, prendre des notes, récupérer sa transcription, effectuer des captures, la taguer, la rechercher et l'interroger avec des outils d'IA.
-
-YouTube est la première source prise en charge parce qu'il répond au besoin initial et que `yt-dlp` permet d'en extraire facilement les métadonnées, les sous-titres et les médias. Le modèle doit néanmoins rester suffisamment général pour accueillir plus tard d'autres sources : autre plateforme vidéo, fichier local, vidéo déjà téléchargée, etc.
-
-Le concept central est donc :
-
-```text
-Source vidéo
-    ↓
-   Video
-    ↓
-métadonnées + transcription + notes + annotations + tags + assets
-    ↓
-base de connaissances personnelle
-```
+L’utilisateur conserve la maîtrise de ses données. Il peut travailler directement dans
+Sillage et confier des tâches de consultation ou d’enrichissement à des agents IA externes.
 
 ## 2. Problème utilisateur
 
-Lorsqu'une vidéo contient des informations importantes, le workflow habituel est fragmenté :
+Une vidéo reste souvent sur sa plateforme, les notes dans un éditeur et les captures
+dans un dossier. Pour retrouver une explication plusieurs mois plus tard, il faut alors
+retrouver la bonne vidéo, le passage et les documents associés. Une citation isolée
+peut avoir perdu son contexte ou sa provenance.
 
-- la vidéo reste sur une plateforme externe ;
-- les notes vivent ailleurs ;
-- les timestamps sont copiés manuellement ;
-- les captures sont stockées séparément ;
-- la transcription est difficilement exploitable ;
-- la recherche porte rarement à la fois sur la vidéo, les notes et le contenu parlé ;
-- l'IA ne dispose pas d'une interface propre pour interroger ou enrichir cet ensemble.
-
-L'application doit réunir ces éléments autour d'un objet `Video` stable.
+Sillage réunit ces éléments autour d’un objet `Video` stable. L’utilisateur peut revenir
+à la source d’une idée et conserver son travail indépendamment du média téléchargé.
 
 ## 3. Scénarios principaux
 
-### 3.1 Ajouter une vidéo
+### 3.1 Constituer sa bibliothèque
 
-L'utilisateur fournit l'URL d'une vidéo.
-
-L'application :
-
-1. identifie sa source ;
-2. utilise l'adapter approprié — `yt-dlp` pour YouTube dans la première version ;
-3. récupère les métadonnées nécessaires ;
-4. crée ou retrouve l'objet `Video` ;
-5. associe la source à cet objet ;
-6. rend la vidéo disponible dans la bibliothèque.
-
-Dans une première étape de développement, ce workflow peut fonctionner uniquement via l'API, sans interface graphique.
+L’utilisateur ajoute une URL YouTube. Sillage identifie la source, extrait ses métadonnées
+et retrouve la vidéo si elle est déjà connue. L’utilisateur organise sa bibliothèque
+avec des tags et choisit les médias qu’il souhaite conserver localement.
 
 ### 3.2 Travailler sur une vidéo
 
-La page de détail d'une vidéo est un **espace de travail**, pas une simple fenêtre de consultation.
+Dans la fiche, l’utilisateur regarde la vidéo, parcourt ses chapitres, consulte sa
+transcription et prend des notes en Markdown. Il peut citer un passage, insérer un
+repère temporel ou capturer une image sans interrompre son travail de rédaction.
 
-L'utilisateur doit pouvoir notamment :
+### 3.3 Retrouver et réutiliser une connaissance
 
-- lire la vidéo ;
-- voir ses métadonnées ;
-- ajouter et modifier des tags ;
-- prendre des notes en Markdown ;
-- insérer rapidement le timestamp courant dans ses notes ;
-- naviguer depuis un timestamp vers le passage correspondant ;
-- créer des annotations temporelles structurées ;
-- récupérer et consulter la transcription ;
-- télécharger volontairement et conserver la vidéo ;
-- effectuer des captures à un instant précis ;
-- insérer ces captures dans les notes ;
-- demander plus tard à une IA de résumer, taguer, extraire ou comparer les informations.
+Aujourd’hui, l’utilisateur filtre sa bibliothèque par tag, recherche dans les métadonnées,
+les tags directs et les notes, ou cherche un passage dans une transcription ouverte.
+Il peut aussi autoriser un agent externe à lire une transcription et à rédiger une note
+de synthèse en citant ses sources.
 
-### 3.3 Naviguer et rechercher
-
-La bibliothèque doit permettre :
-
-- un affichage visuel avec miniatures ;
-- la navigation par tags ;
-- des combinaisons de filtres ;
-- une recherche textuelle ;
-- à terme, une recherche plein texte dans plusieurs types de contenu :
-  - titre ;
-  - description ;
-  - tags ;
-  - notes ;
-  - transcription ;
-  - résumés ou autres artefacts IA.
+Les prochaines évolutions visent notamment à retrouver un passage depuis la recherche
+globale et à réutiliser ses connaissances hors de Sillage. La [roadmap](05-roadmap.md)
+précise les priorités et les [parcours actuels](01-product-and-ux.md) décrivent l’existant.
 
 ## 4. Principes produit
 
@@ -95,9 +50,9 @@ La bibliothèque doit permettre :
 
 `Video` représente l'objet de connaissance interne à l'application.
 
-Une URL YouTube, un fichier local ou une autre plateforme ne sont que des **sources ou représentations** de cette vidéo.
-
-Cette séparation doit éviter d'enfermer le domaine métier dans YouTube.
+Une `VideoSource` décrit la provenance de la vidéo. Un `MediaFile` téléchargé
+en est une représentation locale. Cette distinction permet de préserver les connaissances
+lorsque le fichier change et de garder le modèle indépendant de YouTube.
 
 ### 4.2 La dimension temporelle est de premier ordre
 
@@ -106,67 +61,58 @@ Une vidéo est un média temporel. Le modèle doit donc traiter les timestamps c
 Les timestamps servent notamment à :
 
 - créer une référence rapide dans une note ;
-- créer une annotation forte ;
+- situer une citation ;
 - indexer une capture ;
 - naviguer vers un passage ;
 - découper la transcription ;
 - interroger précisément une plage temporelle.
 
-### 4.3 Les notes doivent préserver le flow de l'utilisateur
+### 4.3 Préserver la fluidité de la prise de notes
 
-La note Markdown est la zone principale et stable du workspace. La transcription
-reste consultable à ses côtés même sans lecteur visible, notamment pour les
-contenus principalement audio. Le lecteur est la partie flexible ; son
-redimensionnement et son détachement sont des évolutions ultérieures.
-
-Le Markdown brut reste le stockage de référence. Des extensions propres à
-Sillage sont admises, sans obligation de compatibilité fonctionnelle externe.
-Les exemples de timestamps ci-dessous illustrent l'usage, pas une syntaxe arrêtée.
-
-Lors d'une première passe, la prise de notes doit être très rapide.
-
-Exemple :
+La note Markdown reste au centre de l’espace de travail. L’utilisateur peut écrire
+librement et consulter la transcription même si le lecteur est masqué. Il peut ajouter
+un repère sans remplir de formulaire ni structurer chaque idée dès sa rédaction.
 
 ```markdown
-[12:42] Comparer cette approche avec le fonctionnement de SQLite.
+[12:42](sillage://videos/5/sources/5?start_ms=762345) Comparer les deux approches.
 ```
 
-L'utilisateur ne doit pas devoir remplir un formulaire ou structurer chaque pensée au moment où il regarde la vidéo.
+La [référence temporelle](02-domain-model.md#53-références-temporelles-dans-le-markdown)
+conserve la vidéo, la source et la position précise, indépendamment du libellé affiché.
 
-Une référence rapide peut ensuite être enrichie ou transformée en annotation structurée.
+### 4.4 Interopérabilité et collaboration avec les agents IA
 
-### 4.4 L'application est IA-native, mais l'IA n'est pas obligatoire
+Sillage a vocation à être exploité et enrichi aussi bien par son utilisateur que par des agents IA externes.
 
-L'application doit être conçue dès le départ pour être facilement exploitable par des agents ou des LLM :
+La capacité à permettre à ces agents de consulter, rechercher, comprendre et enrichir les connaissances constitue une orientation forte du produit.
 
-- données structurées ;
-- identifiants stables ;
-- actions métier explicites ;
-- API ;
-- serveur MCP ;
-- séparation claire entre lecture et modification.
+Cette ambition repose sur des données structurées, des identifiants stables, une provenance explicite, des références temporelles précises et des opérations métier accessibles au travers d'interfaces contrôlées, notamment MCP.
 
-Cependant, les fonctions essentielles doivent rester utilisables sans fournisseur d'IA configuré.
+Les évolutions fonctionnelles doivent prendre en considération, dès leur conception, les usages possibles par des agents externes.
 
-L'IA est une capacité d'enrichissement et d'interrogation, pas une dépendance fondamentale du produit.
+Sillage reste pleinement utilisable de manière autonome, sans dépendance à un fournisseur ou à un modèle d'intelligence artificielle.
 
-### 4.5 Local-first
+Le propriétaire choisit les droits délégués à chaque agent. Les [outils MCP](mcp.md)
+réutilisent les services métier et leurs garanties. Chaque extension s’évalue selon
+les usages et les [permissions nécessaires](api-keys.md).
 
-Le besoin initial est personnel.
+### 4.5 Auto-hébergement et maîtrise des données
 
-L'application doit fonctionner localement, sous forme de conteneur Docker, avec les données principales stockées localement.
-
-SQLite est le stockage relationnel privilégié.
-
-Les médias, screenshots et autres assets sont stockés sur le système de fichiers.
+Le propriétaire héberge sa bibliothèque. Les données relationnelles sont conservées
+dans SQLite et les médias, captures et transcriptions sur le système de fichiers.
 
 Les représentations distantes et locales sont complémentaires, sans hiérarchie systématique. L'utilisateur décide de télécharger et conserver un média ; ni sa durée, ni son type, ni des captures envisagées ne déclenchent de conservation automatique. La connaissance reste indépendante du média local.
 
 La préservation prime sur le nettoyage automatique : une absence de référence SQLite ne rend jamais un média utilisateur jetable.
 
-Le lecteur local est sélectionné en priorité lorsque le média de la source de travail est disponible. Ce choix UX ne change pas la politique de conservation ; la sélection technique d'une méthode de capture reste une question distincte.
+### 4.6 Portabilité des connaissances
 
-### 4.6 Architecture modulaire
+Le Markdown brut reste la référence pour les notes. Les liens temporels et les captures
+peuvent dépendre de l’installation Sillage. L’objectif de l’export est de rendre le
+travail réutilisable ailleurs en préservant le contexte et les originaux. Markdown est
+privilégié et Obsidian servira à valider cet usage, sans dépendance à cet éditeur.
+
+### 4.7 Architecture modulaire
 
 Le cœur métier ne doit dépendre ni :
 
@@ -181,31 +127,20 @@ Les différentes interfaces et dépendances externes sont des adapters autour de
 
 Cela doit permettre plus tard d'ajouter une version desktop ou un client CLI sans réécrire le cœur.
 
-## 5. Périmètre initial
+## 5. Objectif actuel
 
-Le premier produit réellement utilisable doit au minimum permettre :
+Le MVP technique et le MVP produit sont atteints. Sillage prépare une première
+distribution publique destinée à des utilisateurs qui souhaitent héberger leur propre
+bibliothèque. Elle prévoit la publication du code sous licence open source et une image
+Docker prête à l’emploi. La série `0.x` est privilégiée.
 
-- l'ajout d'une vidéo YouTube ;
-- l'extraction de ses métadonnées ;
-- la persistance dans SQLite ;
-- une bibliothèque simple ;
-- une page de travail dédiée ;
-- la lecture de la vidéo ;
-- les tags ;
-- les notes Markdown ;
-- la récupération des sous-titres/transcriptions disponibles ;
-- les timestamps cliquables ou insérables rapidement ;
-- une recherche de base.
+## 6. Limites du périmètre
 
-Le téléchargement, les captures, la recherche FTS5 avancée, le MCP, les artefacts IA, le support d'autres plateformes et la version desktop peuvent être ajoutés progressivement.
-
-## 6. Hors périmètre initial
-
-Ne pas considérer comme exigences de départ :
+La première distribution publique n’exige aucun des éléments suivants.
 
 - multi-utilisateur complexe ;
 - synchronisation temps réel ;
-- gestion fine de permissions ;
+- gestion de rôles entre plusieurs propriétaires ;
 - plateforme vidéo publique ;
 - remplacement de YouTube ;
 - hébergement ou streaming massif ;
@@ -223,4 +158,4 @@ Une fonctionnalité est cohérente avec le projet si elle aide à faire au moins
 2. **contextualiser** cette information dans le temps ;
 3. **structurer** cette information ;
 4. **retrouver** cette information ;
-5. **réutiliser ou interroger** cette connaissance, manuellement ou avec une IA.
+5. **réutiliser ou interroger** cette connaissance, directement ou avec un agent IA externe.

@@ -2,7 +2,7 @@
 
 ## Purpose and environment
 
-Sillage is a self-hosted video knowledge base with global search. It combines video sources, local media, Markdown notes, transcripts, timestamps, screenshots and tags. MCP clients can consult and enrich the library with scoped API keys. Integrated AI remains a planned extension.
+Sillage is a self-hosted video knowledge base with global search. It combines video sources, local media, Markdown notes, transcripts, timestamps, screenshots and tags. Collaboration with external AI agents through MCP is a core product goal. Agents can consult and enrich the library with scoped API keys. Consider their use cases and permissions when designing features. Integrated AI is deferred indefinitely. The initial MVP is complete and the next goal is the first public release.
 
 - Work with Linux paths, shells and tooling (native Linux or WSL2). Use Windows-specific commands only when the task requires them.
 - Follow the toolchain versions declared in `go.mod` and `web/package.json`.

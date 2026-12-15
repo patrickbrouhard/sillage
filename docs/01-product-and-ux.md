@@ -21,8 +21,8 @@ Le parcours central est : **ajouter une vidéo → la retrouver dans la biblioth
 annoter et capturer → retrouver les connaissances**.
 
 La fiche vidéo est un espace de travail durable, pas une modale. L'utilisateur doit pouvoir prendre des notes
-rapidement, sans devoir d'abord structurer ses connaissances, télécharger le média ou utiliser une IA. La
-structure plus forte (annotations, relations, recherche transversale) peut venir dans un second temps.
+rapidement, sans devoir d'abord structurer ses connaissances, télécharger le média ou utiliser une IA.
+Les annotations structurées restent une piste future.
 
 ### 1.1 Ajouter une vidéo
 
@@ -84,7 +84,7 @@ Un agent peut aussi importer cette URL avec `add_video` si le propriétaire lui 
 - Bibliothèque vide, filtre sans résultat, chargement et erreur sont des états distincts. Une erreur API ne doit
   pas être masquée par un repli SPA.
 
-Les filtres combinés, tris personnalisés et vues enregistrées restent des extensions futures. La recherche globale est un parcours distinct décrit ci-dessous.
+Les modalités des filtres et tris de [Bibliothèque V2](06-open-questions.md#11-bibliothèque-v2) restent ouvertes. Les vues enregistrées ne sont pas planifiées. La recherche globale est un parcours distinct décrit ci-dessous.
 
 ### 1.3 Gestion des tags
 
@@ -1108,16 +1108,12 @@ Dans **Paramètres · Clés API**, chaque ligne présente le nom de la clé, son
 
 « Nouvelle clé » ouvre une fenêtre avec le nom, l’expiration et le profil **Lecture seule** présélectionné. « Sans expiration » désactive le sélecteur de date et d’heure. **Accès complet** inclut toutes les écritures. **Personnalisé** permet de les choisir séparément. Si la sélection autorise le remplacement d’une note, un avertissement le signale. Pour une clé d’écriture, « Continuer » affiche le récapitulatif et les méthodes de confirmation autorisées par l’instance. Après création, le propriétaire peut copier le secret dans la fenêtre d’affichage unique. [Gestion des clés et réauthentification](api-keys.md)
 
-### Pistes futures
+### Évolutions envisagées
 
-- **Extensions de recherche** : passages de transcription, navigation temporelle, filtres avancés et recherche sémantique restent distincts de la V1 globale décrite en section 1.4 ; voir [Roadmap](05-roadmap.md).
-- **IA intégrée** : facultative, postérieure aux primitives métier ; candidates : résumés, tags suggérés,
-  chapitrage généré, questions/réponses et extraction d'informations. Aucun provider n'est choisi.
-- **Autres pistes** : annotations structurées, plages temporelles, sources supplémentaires, STT, sélection de
-  pistes, import d’images, clips durables, redimensionnement des panneaux et
-  export. Elles ne doivent pas être traitées comme des fonctionnalités déjà implémentées.
-
-Pour les objectifs des étapes futures, voir [05-roadmap.md](05-roadmap.md). Pour leurs arbitrages encore ouverts, voir [06-open-questions.md](06-open-questions.md). Ne pas dupliquer ici leurs spécifications tant qu'elles ne sont pas implémentées.
+La [roadmap](05-roadmap.md) présente les jalons vers la première distribution publique.
+Les usages par des agents externes sont étudiés dès la conception de chaque évolution.
+Les [questions ouvertes](06-open-questions.md) distinguent les arbitrages en cours des
+pistes futures. Les parcours décrits ici restent ceux de la version actuelle.
 
 ## 8. Principes UX et maintenance documentaire
 
