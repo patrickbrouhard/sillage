@@ -91,6 +91,10 @@ test('restaure une carte après un retour et un rechargement asynchrones', async
   await expect.poll(() => Boolean(pending.release)).toBe(true)
   releaseRequest()
   await expect.poll(() => anchor.evaluate(element => Math.round(element.getBoundingClientRect().top))).toBe(Math.round(top))
+  changed = false
+  await page.goto('/?tag_id=12&sort=oldest&page=2')
+  await expect(anchor).toBeAttached()
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0)
 })
 
 test('ouvre le publisher de la carte comme lien natif à critère unique', async ({ page, context }) => {

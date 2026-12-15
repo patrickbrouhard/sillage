@@ -3,6 +3,15 @@ import { useLayoutEffect } from 'react'
 type ScrollPosition = { y: number; card?: string; top?: number }
 const storagePrefix = 'sillage:library-scroll:'
 
+/** Identifie une ouverture directe avant que le routeur lui attribue sa clé implicite. */
+export function initializeLibraryHistoryEntry() {
+  if (location.pathname === '/' && !history.state?.key) {
+    // Une nouvelle entrée native doit avoir son propre défilement, même dans le même onglet.
+    const key = crypto.getRandomValues(new Uint32Array(2)).join('-')
+    history.replaceState({ ...history.state, key }, '')
+  }
+}
+
 /** Désactive la restauration native sur la bibliothèque, dont la hauteur dépend d'une requête. */
 export function useLibraryHistory(key: string, ready: boolean, replacementKey?: string) {
   useLayoutEffect(() => {
