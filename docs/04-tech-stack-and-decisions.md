@@ -112,6 +112,8 @@ Les migrations sont des fichiers SQL versionnés embarqués avec `embed.FS`. Le 
 - Les données et identités utilisateur doivent être préservées lors des évolutions.
 - La migration d'introduction des publishers/personnes a sauvegardé les anciennes bases par `VACUUM INTO` avant modification ; elle n'a **pas** rapproché les anciens noms `creator` des nouveaux publishers. Cette protection reste pertinente pour toute évolution destructrice.
 - Le petit runner existant est conservé tant qu'un outil comme Goose n'apporte pas d'avantage concret.
+- La migration 0020 indexe la date d’ajout des vidéos et l’association vidéo des médias pour la consultation.
+  Les titres utilisent une collation SQLite et `golang.org/x/text` à la lecture. [Bibliothèque](library.md)
 - La stratégie générale de sauvegarde/restauration, l'évolution du runner et les migrations de bases de grande taille restent à étudier.
 
 ### 3.4 Configuration et concurrence

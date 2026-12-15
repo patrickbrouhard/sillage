@@ -2,8 +2,9 @@
 
 Sillage conserve un propriétaire et une bibliothèque uniques. Les clés sont des
 identifiants individuels d'intégration, indépendants des sessions Web et du fournisseur
-OIDC. Le droit de base `mcp:read` donne accès aux quatre lectures sur
-l'ensemble de la bibliothèque. Aucun accès REST ou administratif par clé n'est accepté.
+OIDC. Le droit de base `mcp:read` donne accès aux sept lectures sur
+l'ensemble de la bibliothèque. Les clés existantes couvrent aussi les trois outils
+de découverte et de consultation paginée. Aucun accès REST ou administratif par clé n'est accepté.
 
 ## Administration Web
 

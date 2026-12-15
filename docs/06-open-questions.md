@@ -10,18 +10,12 @@ et retirer ou reformuler les questions résolues.
 Pour chaque jalon, quels usages par des agents IA externes justifient une évolution
 des [outils MCP](mcp.md) et de leurs [permissions](api-keys.md) ?
 
-### 1.1 Bibliothèque V2
+### 1.1 Bibliothèque après V2
 
-La [bibliothèque actuelle](01-product-and-ux.md#12-bibliothèque) accepte un tag unique
-dans l’URL et présente les ajouts les plus récents en premier. La liste de vidéos
-n’est pas paginée. Exploiter en priorité les données et entités existantes.
+La [consultation de la bibliothèque](library.md) dispose des filtres, tris, pages et
+indicateurs de contenu validés pour Bibliothèque V2.
 
-- Quels critères proposer parmi les tags, publishers, personnes, dates, durées et disponibilités d’une note, d’un média ou d’une transcription ?
-- Comment combiner plusieurs tags et distinguer les associations directes des relations via un publisher ?
-- Quels tris proposer et avec quel ordre par défaut et quel départage ?
-- Comment parcourir une grande bibliothèque et retrouver ses filtres et sa position au retour d’une fiche ?
-- Quelle évolution de la liste REST en découle ? Quelles conventions partager avec la recherche ?
-- Quel usage faire du point de reprise sans en déduire un état de visionnage ?
+- Après revue des cartes, un indicateur de reprise de lecture aurait-il sa place sans introduire un état de visionnage ?
 
 ### 1.2 Recherche globale V2
 

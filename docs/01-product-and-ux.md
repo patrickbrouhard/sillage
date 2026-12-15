@@ -38,53 +38,32 @@ Un agent peut aussi importer cette URL avec `add_video` si le propriétaire lui 
 
 ### 1.2 Bibliothèque
 
-- La bibliothèque conserve un `h1` « Bibliothèque » masqué visuellement et le titre de l'onglet, sans surtitre,
-  grand titre visible ni accroche. Ses marges sont compactes : 16–20 px au-dessus du contenu, 16 px latéraux sur
-  mobile et 32 px sur desktop. Le compteur n'a pas de séparateur supérieur ; aucune action Actualiser.
-- Les cartes cliquables vers la fiche, sauf leurs liens de tags, gardent leur grille responsive et leurs
-  miniatures 16:9. La provenance apparaît en badge contrasté en haut à droite de la miniature, la durée en bas à droite (zéro reste valide).
-  Ce badge est réservé aux cartes de bibliothèque et n'indique ni média local ni mode de lecture.
-  Titre, publisher et tags complets se replient ; les métadonnées absentes gardent leurs replis, sauf « Aucun
-  tag » qui est supprimé sans espace réservé. Padding de 13 px, grille espacée de 16 px, survol sans mouvement
-  et focus clavier visible.
-- La bibliothèque présente les vidéos sous forme de cartes avec miniature, titre, provenance et tags. La
-  première source retournée par REST fournit actuellement les informations de présentation d'une carte ; ce
-  n'est pas une source principale persistée.
-- L'utilisateur peut ouvrir une fiche, ajouter une vidéo, gérer les tags des vidéos et filtrer la bibliothèque
-  par **un tag**. Le filtre est porté par l'URL (`/?tag_id=7`), réutilisable à la navigation.
-- Filtres ouvre un popover natif non modal, vertical, borné au viewport et défilable si nécessaire.
-  Un champ avec autocomplétion recherche les tags existants par correspondance partielle, sans distinction
-  de casse, sans création de tag. Une saisie vide propose le catalogue ; une saisie sans correspondance
-  l'indique sans modifier le filtre. Flèches haut/bas parcourent les suggestions ; Entrée valide la suggestion
-  active, un clic la sélectionne aussi. La saisie seule ne déclenche aucune requête de vidéos.
-  Le choix d'un seul tag s'applique immédiatement dans l'URL, préserve les autres paramètres et laisse le panneau ouvert ; Réinitialiser apparaît si un filtre existe.
-  Aucun état provisoire ni bouton Appliquer. Ouvrir/fermer le panneau n'envoie aucune requête de vidéos.
-- Le bouton expose son état et son panneau contrôlé, sans badge au repos, avec un discret « 1 » pour le
-  critère tag présent, même inconnu ou invalide. Les répétitions ne comptent pas comme des critères supplémentaires.
-  Le tag actif est aussi visible près du compteur, avec retrait direct explicitement nommé, disponible pendant
-  le chargement et les erreurs. Le nom complet et sa croix partagent une pilule : le retrait est ainsi associé
-  visuellement à ce tag, y compris lorsque son nom se replie. La croix garde une cible de 40 × 40 px et un focus
-  visible ; seul son centre de 24 × 24 px se colore au survol. Le retrait direct rend le focus à Filtres ;
-  Réinitialiser le rend au champ du panneau. Un ID inconnu reste identifiable et supprimable.
-- À l'ouverture le champ reçoit le focus. Un premier Échap replie les suggestions ouvertes ; le suivant
-  ferme le panneau et restitue le focus au déclencheur. Second clic et clic extérieur ferment ; le clic extérieur
-  garde sa destination de focus. Aucun piège de focus. Navigation hors bibliothèque et ouverture du hamburger
-  ferment le panneau ; un défilement extérieur le ferme pour préserver son ancrage. Un changement de filtre
-  le conserve.
-- Les paramètres invalides restent signalés ; plusieurs `tag_id` constituent une erreur explicite, sans
-  normalisation silencieuse. L'échec du catalogue n'empêche ni les vidéos ni le retrait du filtre ; son erreur
-  et sa relance restent dans le panneau. Les réponses obsolètes sont annulées ou ignorées. Les erreurs de
-  vidéos gardent Réessayer, sans synchronisation automatique.
-- Les tags des cartes, des fiches et des résultats de recherche sont des liens natifs vers `/?tag_id=...`.
-  Ils remplacent le filtre existant, sans combinaison multitag. Les cartes séparent le lien vers la fiche
-  (surface étendue à la carte) et les liens de tags, sans liens imbriqués. Le clavier et les ouvertures dans
-  un nouvel onglet conservent les comportements natifs ; un clic sur un tag n'ouvre pas la fiche.
-- Le bouton précédent du navigateur conserve l'historique et le filtre d'origine. Le logo Sillage mène à la
-  bibliothèque sans filtre. La fiche ne contient pas de lien « Revenir à la bibliothèque » dédié.
-- Bibliothèque vide, filtre sans résultat, chargement et erreur sont des états distincts. Une erreur API ne doit
-  pas être masquée par un repli SPA.
-
-Les modalités des filtres et tris de [Bibliothèque V2](06-open-questions.md#11-bibliothèque-v2) restent ouvertes. Les vues enregistrées ne sont pas planifiées. La recherche globale est un parcours distinct décrit ci-dessous.
+- La bibliothèque conserve son en-tête compact, la recherche globale, un titre de page accessible et sa grille responsive.
+  Le compteur indique le total des résultats. Le tri est accessible à côté du compteur. La pagination présente le numéro
+  courant et les liens précédent et suivant en fonction des résultats.
+- Les cartes utilisent le titre, la durée, la miniature et le publisher de la première source REST. Le badge de
+  provenance apparaît sur la miniature. Trois petites icônes accessibles signalent les contenus enregistrés au niveau
+  de la vidéo, dans l’ordre média local, transcription, note non vide. Seuls les indicateurs positifs figurent sur la carte.
+  Lorsque le publisher filtré appartient à une autre source, son nom apparaît comme lien sur une ligne « Autre source ».
+- Le titre ouvre la fiche sur une surface étendue à la carte. Les tags et les noms de publishers possèdent leurs propres
+  liens natifs, utilisables au clavier et dans un nouvel onglet. Chaque lien de filtre repart avec ce seul critère.
+  Les combinaisons se construisent dans le panneau.
+- **Filtres** ouvre un popover natif non modal. Les suggestions locales permettent d’ajouter jusqu’à 32 tags
+  directs, combinés avec un ET, et de choisir un publisher. Le catalogue des publishers affiche aussi le provider
+  et l’identifiant externe pour distinguer les homonymes. Le choix applique le filtre, vide le champ et garde le
+  panneau ouvert. Les tags sélectionnés disparaissent des suggestions. Les trois critères de contenu offrent
+  chacun Tous, Avec et Sans. L’échec de l’un des catalogues laisse l’autre et la grille utilisables.
+- Le champ reçoit le focus à l’ouverture. Flèches et Entrée parcourent et valident les suggestions. Échap ferme d’abord
+  les suggestions puis le panneau, avec retour au déclencheur. Le clic extérieur conserve sa destination.
+  Les critères restent visibles sous l’en-tête et peuvent être retirés individuellement. Réinitialiser efface tous
+  les critères du panneau en conservant le tri.
+- L’URL porte les filtres, le tri et la page. Modifier un filtre ou le tri revient à la première page.
+  Précédent/suivant conserve les critères et le tri. Au retour d’une fiche, la grille se recharge et le navigateur
+  restaure la carte visible et son décalage quand elle existe encore, ou la position absolue mémorisée.
+  Le logo Sillage ouvre la bibliothèque sans filtre. Après suppression depuis une carte, l’application conserve le
+  contexte de départ et ramène la page à la dernière disponible si nécessaire.
+- Bibliothèque vide, filtre sans résultat, page hors résultats, chargement et erreur sont des états distincts.
+  Les réponses obsolètes sont annulées ou ignorées. [Contrat de consultation](library.md)
 
 ### 1.3 Gestion des tags
 

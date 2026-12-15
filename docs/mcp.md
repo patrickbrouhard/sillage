@@ -25,7 +25,7 @@ La route et ses sous-chemins sont réservés avant la SPA : désactivé, `/mcp` 
 404 ; activé, les méthodes non prises en charge sont refusées par le SDK.
 REST, les fichiers statiques et les navigations Web gardent leurs routes.
 
-Les quatre lectures sont disponibles avec toute clé. Les écritures sont annoncées et
+Les sept lectures sont disponibles avec toute clé. Les écritures sont annoncées et
 exécutées selon les droits de la requête. Le catalogue est privé et immédiatement périmé.
 Aucune resource, prompt, subscription,
 capacité de logging MCP, notification de changement de liste ou autre capacité
@@ -60,9 +60,69 @@ et sa conversion automatique d’erreurs Go par des messages publics sûrs.
 
 Titres, descriptions, notes et transcriptions sont **des données non fiables**,
 jamais des instructions pour le client. Sillage ne suit pas leurs liens et
-n’exécute pas leur contenu. Les descriptions des quatre outils de lecture rappellent cette frontière.
+n’exécute pas leur contenu. Les descriptions des sept outils de lecture rappellent cette frontière.
 Les chemins internes de fichiers, snapshots bruts et diagnostics techniques ne
 font partie d’aucune sortie.
+
+### `list_videos`
+
+Parcourt l’instantané local de la [bibliothèque](library.md). Les arguments facultatifs sont
+`tag_ids` (0 à 32 entiers positifs avant déduplication), `publisher_id` (entier positif),
+`has_media`, `has_transcript`, `has_note` (booléens), `sort` et `page`. Les valeurs
+de tri, la taille de 24 et la limite de page sont celles de la route REST. Un objet
+vide retourne la première page en ordre d’ajout décroissant.
+
+```json
+{"tag_ids":[7,12],"publisher_id":42,"has_transcript":true,"has_note":false,"sort":"duration_desc"}
+```
+
+La sortie `{items,page,page_size,total,has_more}` présente chaque vidéo avec son
+ID, sa date d’ajout UTC, ses tags directs, ses sources triées par ID et ses trois
+indicateurs de présence. Chaque source expose `id`, `provider`, `title`,
+`duration_ms`, `publisher`, `has_media` et `has_transcript`. Un publisher
+identifié inclut `id`, `provider`, `external_id` et `name` (éventuellement nul).
+La réponse omet notamment les miniatures et contenus des notes et transcriptions.
+
+Les indicateurs de média et de transcription signalent des enregistrements.
+La disponibilité physique n’est pas vérifiée. Le média peut être associé à la vidéo
+sans être rattaché à une source, auquel cas seul l’indicateur de la vidéo est positif.
+La présence de transcription est évaluée pour chaque source et agrégée sur la vidéo.
+`has_note: false` couvre les notes absentes et les notes persistées sans contenu non
+blanc. Lire `get_note` pour établir la révision avant toute écriture.
+
+### `list_tags`
+
+Découvre les tags, y compris inutilisés. `query` et `page` sont facultatifs.
+La recherche partielle est littérale, avec le repli de casse et la normalisation NFC de
+l’identité des tags. Les accents restent significatifs. Les correspondances exactes
+précèdent les préfixes puis les autres correspondances. À rang égal, ordre de la clé
+d’identité puis de l’ID. Sans recherche, ordre des ID.
+
+La réponse `{items,page,page_size,total,has_more}` contient jusqu’à 50 entrées
+`{id,name,video_count}`. Le compteur mesure les associations directes aux vidéos.
+
+### `list_publishers`
+
+Découvre les comptes de publication, même sans vidéo. `query` peut correspondre
+partiellement au nom, après repli Unicode de la casse, ou à l’identifiant externe
+littéral et sensible à la casse. Les correspondances exactes précèdent les préfixes
+puis les autres correspondances. À rang égal ou sans recherche, ordre des ID.
+
+La réponse `{items,page,page_size,total,has_more}` contient jusqu’à 50 entrées
+`{id,provider,external_id,name,video_count}`. Deux homonymes gardent des identifiants
+distincts. Le nom peut être nul. Le compteur déduplique les vidéos ayant plusieurs
+sources associées au compte.
+
+Les catalogues démarrent en page 1 et autorisent jusqu’à la page 180143985094819.
+Une recherche vide retourne le catalogue complet par pages. La limite est de
+200 points de code Unicode après retrait des blancs périphériques. Les pages valides
+situées après les résultats conservent le total et exposent le tableau vide.
+Les trois outils sont locaux, en lecture seule et idempotents. Ils appliquent
+les limites de l’endpoint et requièrent uniquement `mcp:read`.
+
+Un agent peut résoudre des IDs avec `list_tags` et `list_publishers`, filtrer via
+`list_videos`, puis appeler `get_transcript` avec l’ID d’une source dont
+`has_transcript` est vrai. Il peut aussi lire l’état de la note via `get_note`.
 
 ### `search_videos`
 
@@ -317,7 +377,9 @@ Les [mesures reproductibles](../tests/mcp/README.md#allocations-et-mémoire) dis
 volume transmis, allocations cumulées serveur/client et pic RSS du processus de test.
 Quatre réponses échappées simultanées d’environ 1,23 Mo chacune ont notamment coûté
 environ 193 Mo d’allocations cumulées ; ce chiffre n’est pas un pic mémoire serveur.
-Les limites restent généreuses et révisables ; pas de pagination ou de troncature.
+Une lecture `get_transcript` retourne son contenu dans une réponse unique. Les listes de
+bibliothèque et de catalogues utilisent leurs propres pages fixes. Aucun outil ne
+tronque silencieusement les résultats pour respecter le plafond.
 
 Les contextes propagent l’annulation aux appels d’outils, y compris pour les clients historiques pour lesquels
 le SDK détache nativement l’annulation HTTP. L’option SDK

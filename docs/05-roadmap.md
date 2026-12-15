@@ -17,7 +17,7 @@ de persistance SQLite et d’accès REST s’accompagne d’un espace de travail
 
 | Domaine | Capacités disponibles |
 | --- | --- |
-| Bibliothèque | Ajout par URL, détection des doublons, filtre par tag, catalogue de tags, publishers et personnes via REST |
+| Bibliothèque | Ajout par URL, détection des doublons, filtres et tris paginés, catalogue de tags, publishers et personnes via REST |
 | Espace de travail | Lecteurs YouTube et local, reprise par source, note Markdown avec sauvegarde automatique et contrôle de révision, références temporelles interactives |
 | Transcription V1 | Acquisition explicite, consultation locale, recherche dans la transcription ouverte et citation |
 | Chapitres V1 | Acquisition et actualisation par source, sommaire, navigation et insertion dans la note |
@@ -30,44 +30,44 @@ Les validations en conditions réelles restent suivies dans les recettes du
 [lecteur](07-local-playback-validation.md), des [clients MCP](../tests/mcp/README.md)
 et d’[Authelia](../tests/manual/oidc/README.md).
 
+## Bibliothèque V2 livrée
+
+La [bibliothèque](library.md) expose ses filtres combinables, ses tris et sa pagination
+sur le Web, par REST et par MCP. Les catalogues d’identifiants de tags et publishers
+sont consultables par les agents.
+
 ## Prochains jalons
 
 L’ordre ci-dessous indique les priorités de développement. Dès la conception de chaque
 évolution, examiner les usages par des agents IA externes, les contrats MCP existants
 et les permissions nécessaires. L’intérêt d’exposer une nouvelle opération s’évalue au cas par cas.
 
-### 1. Bibliothèque V2
-
-Faciliter le classement et la navigation dans une bibliothèque grandissante. Améliorer
-les filtres et les tris en exploitant en priorité les données et entités existantes.
-[Arbitrages de bibliothèque](06-open-questions.md#11-bibliothèque-v2)
-
-### 2. Recherche globale V2
+### 1. Recherche globale V2
 
 Étendre la recherche aux transcriptions conservées. Permettre d’identifier un passage
 pertinent et de le rejoindre dans la bonne source à la position correspondante.
 [Arbitrages de recherche](06-open-questions.md#12-recherche-globale-v2)
 
-### 3. Chapitres V2
+### 2. Chapitres V2
 
 Permettre de créer et modifier manuellement le découpage d’une vidéo, y compris
 en l’absence de chapitres fournis. Étudier l’écriture via MCP dès la conception.
 Elle pourra être incluse dans la même tranche si l’implémentation s’y prête.
 [Arbitrages de chapitrage](06-open-questions.md#13-chapitres-v2)
 
-### 4. Portabilité
+### 3. Portabilité
 
 Exporter les connaissances pour les réutiliser hors de Sillage. Privilégier Markdown
 et valider le résultat dans Obsidian sans imposer de dépendance à cet éditeur.
 [Arbitrages d’export](06-open-questions.md#14-portabilité)
 
-### 5. Transcription V2
+### 4. Transcription V2
 
 Améliorer la segmentation et la présentation des transcriptions pour faciliter la
 lecture. Étudier notamment le découpage observable sur YouTube avant de choisir une méthode.
 [Arbitrages de présentation](06-open-questions.md#15-transcription-v2)
 
-### 6. Première distribution publique
+### 5. Première distribution publique
 
 Publier le code source sous licence open source et proposer une image Docker prête
 à l’emploi. Privilégier une version `0.x`. Le numéro, les critères précis de publication
