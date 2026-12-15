@@ -25,7 +25,7 @@ test('combine les critères et conserve le tri en changeant de page', async ({ p
     const number = Number(new URL(route.request().url()).searchParams.get('page') ?? 1)
     return route.fulfill({ json: libraryPage([card(number)], number, 55) })
   })
-  await page.goto('/?tag_id=7&page=2&other=kept')
+  await page.goto('/?other=kept&page=2&' + Array(32).fill('tag_id=7').join('&'))
   const trigger = page.getByRole('button', { name: /^Filtres/ })
   await trigger.click()
   const tag = page.getByRole('combobox', { name: 'Filtrer par tag' })
@@ -35,7 +35,7 @@ test('combine les critères et conserve le tri en changeant de page', async ({ p
   await tag.press('ArrowDown')
   await tag.press('Enter')
   await expect(tag).toHaveValue('')
-  await expect(page).toHaveURL('/?tag_id=7&other=kept&tag_id=12')
+  await expect(page).toHaveURL('/?other=kept&tag_id=7&tag_id=12')
   await expect(trigger).toHaveAttribute('aria-expanded', 'true')
 
   const publisher = page.getByRole('combobox', { name: 'Filtrer par compte de publication' })
@@ -50,7 +50,7 @@ test('combine les critères et conserve le tri en changeant de page', async ({ p
   await page.getByRole('combobox', { name: 'Trier par' }).selectOption('duration_desc')
   await expect(page.getByRole('status')).toHaveText('55 vidéos')
   await page.getByRole('link', { name: 'Suivante' }).click()
-  const base = '/?tag_id=7&other=kept&tag_id=12&publisher_id=9&has_media=true&has_transcript=true&has_note=false&sort=duration_desc'
+  const base = '/?other=kept&tag_id=7&tag_id=12&publisher_id=9&has_media=true&has_transcript=true&has_note=false&sort=duration_desc'
   await expect(page).toHaveURL(base + '&page=2')
   await expect(page.getByRole('navigation', { name: 'Pagination de la bibliothèque' })).toContainText('Page 2 sur 3')
   await page.reload()

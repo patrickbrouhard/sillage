@@ -68,7 +68,8 @@ export function Library({ actionsHost }: { actionsHost: HTMLDivElement | null })
   const location = useLocation()
   const [params, setParams] = useSearchParams()
   const query = new URLSearchParams([...params].filter(([key]) => libraryKeys.includes(key))).toString()
-  const tagIDs = [...new Set(params.getAll('tag_id'))]
+  const rawTagIDs = params.getAll('tag_id')
+  const tagIDs = [...new Set(rawTagIDs)]
   const publisherID = params.get('publisher_id')
   const catalog = useTagCatalog()
   const publishers = useLibraryPublishers()
@@ -117,6 +118,17 @@ export function Library({ actionsHost }: { actionsHost: HTMLDivElement | null })
     if (next.toString() !== params.toString()) setParams(next)
   }
 
+  /** Canonicalise la sélection avant d'ajouter un critère à une URL fournie manuellement. */
+  function addTag(value: string) {
+    update(next => {
+      if (rawTagIDs.length !== tagIDs.length) {
+        next.delete('tag_id')
+        tagIDs.forEach(id => next.append('tag_id', id))
+      }
+      next.append('tag_id', value)
+    })
+  }
+
   function setCriterion(key: string, value: string) {
     update(next => {
       if (value) next.set(key, value)
@@ -150,7 +162,7 @@ export function Library({ actionsHost }: { actionsHost: HTMLDivElement | null })
         <LibraryFilters count={criteria.length}>
           <LibraryCombobox label="Filtrer par tag" placeholder="Rechercher un tag…"
             options={tagIDs.length >= maxTags ? [] : activeTagOptions.filter(tag => !tagIDs.includes(String(tag.id)))}
-            onSelect={value => update(next => next.append('tag_id', value))} />
+            onSelect={addTag} />
           {tagIDs.length >= maxTags && <p className="muted">Limite de 32 tags sélectionnés.</p>}
           {catalog.loading && <p className="muted">Chargement des tags…</p>}
           {catalog.error && <div role="alert" className="notice error">

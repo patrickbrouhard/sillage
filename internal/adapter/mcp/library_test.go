@@ -123,6 +123,22 @@ func TestMCPBrowseAndDiscoverLibrary(t *testing.T) {
 	if deep.Items == nil || len(deep.Items) != 0 || deep.Page != 1001 || deep.Total != 5 || deep.HasMore {
 		t.Fatalf("valid page outside catalog: %+v", deep)
 	}
+	if _, err := lib.db.Exec(`
+		WITH RECURSIVE seq(id) AS (
+			SELECT 1 UNION ALL SELECT id + 1 FROM seq WHERE id < 52
+		)
+		INSERT INTO tags (name, identity_key)
+		SELECT 'Tag de recette ' || id, 'tag de recette ' || id FROM seq
+	`); err != nil {
+		t.Fatal(err)
+	}
+	first := decodeLibraryResult[listPageDTO[tagDiscoveryDTO]](t, call(t, session, "list_tags", map[string]any{"query": "recette"}))
+	second := decodeLibraryResult[listPageDTO[tagDiscoveryDTO]](t, call(t, session, "list_tags", map[string]any{"query": "recette", "page": 2}))
+	if first.Total != 52 || !first.HasMore || len(first.Items) != 50 || second.Total != 52 ||
+		second.HasMore || len(second.Items) != 2 || first.Items[49].ID == second.Items[0].ID {
+		t.Fatalf("catalog pages: %+v, %+v", first, second)
+	}
+
 }
 
 // oversizedLibrary produit un résumé valide dont le titre dépasse le budget de publication.
