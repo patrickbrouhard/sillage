@@ -124,6 +124,9 @@ type toolEffects struct {
 }
 
 var effectsByName = map[string]toolEffects{
+	"list_videos":       {readOnly: true, idempotent: true},
+	"list_tags":         {readOnly: true, idempotent: true},
+	"list_publishers":   {readOnly: true, idempotent: true},
 	"search_videos":     {readOnly: true, idempotent: true},
 	"get_video":         {readOnly: true, idempotent: true},
 	"get_transcript":    {readOnly: true, idempotent: true},

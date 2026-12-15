@@ -53,7 +53,7 @@ func TestWriteWorkflow(t *testing.T) {
 			defer server.Close()
 			client := connectEndpoint(t, server.Client(), server.URL+"/mcp", version)
 			list, err := client.ListTools(ctx, &sdk.ListToolsParams{})
-			if err != nil || len(list.Tools) != 8 {
+			if err != nil || len(list.Tools) != 11 {
 				t.Fatal("catalogue", err)
 			}
 			call := func(name string, args any, success bool) string {

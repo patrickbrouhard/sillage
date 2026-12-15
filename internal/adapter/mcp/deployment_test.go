@@ -30,7 +30,7 @@ func TestDeployedMCP(t *testing.T) {
 	for _, version := range supportedProtocolVersions {
 		session := connectEndpoint(t, client, endpoint+"/mcp", version)
 		listed, err := session.ListTools(context.Background(), nil)
-		if err != nil || len(listed.Tools) != 4 {
+		if err != nil || len(listed.Tools) != 7 {
 			t.Fatalf("discovery: %v %v", listed, err)
 		}
 		for _, tool := range listed.Tools {

@@ -46,6 +46,9 @@ func TestGeneratedOutputSchemasValidateActualResults(t *testing.T) {
 			t.Fatal(err)
 		}
 		args := map[string]any{"video_id": v.ID}
+		if strings.HasPrefix(tool.Name, "list_") {
+			args = map[string]any{}
+		}
 		if tool.Name == "search_videos" {
 			args = map[string]any{"query": "Kubernetes"}
 		}
@@ -54,7 +57,7 @@ func TestGeneratedOutputSchemasValidateActualResults(t *testing.T) {
 		}
 		result := call(t, session, tool.Name, args)
 		if result.IsError {
-			t.Fatal(result)
+			t.Fatalf("%s: %+v", tool.Name, result)
 		}
 		value := result.StructuredContent
 		if err := resolved.Validate(&value); err != nil {

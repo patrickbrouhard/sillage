@@ -8,7 +8,9 @@ import (
 	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
+	libraryapp "github.com/patrickbrouhard/sillage/internal/library"
 	"github.com/patrickbrouhard/sillage/internal/search"
+	"github.com/patrickbrouhard/sillage/internal/video"
 )
 
 // constrainOutput complète les contraintes que l'inférence Go ne décrit pas.
@@ -20,7 +22,7 @@ func constrainOutput(schema *jsonschema.Schema) {
 			property.Minimum = ptr(1.0)
 		case "person_ids":
 			property.Items.Minimum = ptr(1.0)
-		case "start_ms", "end_ms", "duration_ms", "total":
+		case "start_ms", "end_ms", "duration_ms", "total", "video_count":
 			property.Minimum = ptr(0.0)
 		case "status":
 			property.Enum = []any{"already_available", "fetched"}
@@ -80,6 +82,29 @@ func constrainOutput(schema *jsonschema.Schema) {
 				Required:   []string{"fragments"},
 				Not:        &jsonschema.Schema{Required: []string{"text"}},
 			},
+		}
+	}
+}
+
+// constrainLibraryOutput applique les tailles de consultation propres à chaque outil.
+func constrainLibraryOutput(name string, schema *jsonschema.Schema) {
+	var size int
+	var max int64
+	switch name {
+	case "list_videos":
+		size, max = libraryapp.PageSize, libraryapp.MaxPage
+	case "list_tags", "list_publishers":
+		size, max = video.CatalogPageSize, video.MaxCatalogPage
+	default:
+		return
+	}
+	schema.Properties["page"].Maximum = ptr(float64(max))
+	schema.Properties["page_size"].Const = ptr[any](size)
+	setSchemaType(schema.Properties["items"], "array")
+	schema.Properties["items"].MaxItems = ptr(size)
+	if name == "list_videos" {
+		for _, field := range []string{"sources", "tags"} {
+			setSchemaType(schema.Properties["items"].Items.Properties[field], "array")
 		}
 	}
 }

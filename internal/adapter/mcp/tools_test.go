@@ -188,14 +188,17 @@ func TestHTTPProtocolsSchemasAndValidation(t *testing.T) {
 				t.Fatal(err)
 			}
 			want := map[string][]string{
+				"list_videos": nil, "list_tags": nil, "list_publishers": nil,
 				"search_videos": {"query"}, "get_video": {"video_id"},
 				"get_note": {"video_id"}, "get_transcript": {"video_id", "source_id"},
 			}
-			if len(list.Tools) != 4 {
+			if len(list.Tools) != 7 {
 				t.Fatalf("%d tools", len(list.Tools))
 			}
 			for _, tool := range list.Tools {
-				if !reflect.DeepEqual(tool.InputSchema.(map[string]any)["required"], stringAnys(want[tool.Name])) {
+				required := tool.InputSchema.(map[string]any)["required"]
+				expected := want[tool.Name]
+				if (len(expected) == 0 && required != nil) || (len(expected) > 0 && !reflect.DeepEqual(required, stringAnys(expected))) {
 					t.Fatalf("required: %+v", tool)
 				}
 				schemaBytes, _ := json.Marshal(tool.InputSchema)
