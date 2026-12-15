@@ -1,7 +1,7 @@
 import { useLayoutEffect } from 'react'
 
-type ScrollPosition = { y: number; card?: string; top?: number }
-const storagePrefix = 'sillage:library-scroll:'
+import { libraryScrollGeneration, readLibraryScroll, saveLibraryScroll } from './libraryScrollStorage'
+import type { LibraryScrollPosition } from './libraryScrollStorage'
 
 /** Identifie une ouverture directe avant que le routeur lui attribue sa clé implicite. */
 export function initializeLibraryHistoryEntry() {
@@ -23,14 +23,9 @@ export function useLibraryHistory(key: string, ready: boolean, replacementKey?: 
   useLayoutEffect(() => {
     if (!ready) return
 
-    const storageKey = storagePrefix + key
-    let restored: ScrollPosition | undefined
-    try {
-      // Après une suppression, l'entrée de départ sert uniquement au premier retour.
-      const value = sessionStorage.getItem(storageKey)
-        ?? (replacementKey ? sessionStorage.getItem(storagePrefix + replacementKey) : null)
-      if (value) restored = JSON.parse(value)
-    } catch { /* Le stockage peut être indisponible en navigation privée. */ }
+    const generation = libraryScrollGeneration()
+    // Après une suppression, l'entrée de départ sert uniquement au premier retour.
+    const restored = readLibraryScroll(key) ?? (replacementKey ? readLibraryScroll(replacementKey) : undefined)
 
     // Une carte encore visible dans les résultats prime sur une coordonnée absolue.
     const element = restored?.card ? document.getElementById(restored.card) : null
@@ -43,7 +38,7 @@ export function useLibraryHistory(key: string, ready: boolean, replacementKey?: 
       window.scrollTo({ top: 0, behavior: 'instant' })
     }
 
-    let position: ScrollPosition = { y: scrollY }
+    let position: LibraryScrollPosition = { y: scrollY }
     function measure() {
       const cards = document.querySelectorAll<HTMLElement>('.video-grid .video-card')
       const firstVisible = Array.from(cards).find(card => card.getBoundingClientRect().bottom > 0)
@@ -55,21 +50,27 @@ export function useLibraryHistory(key: string, ready: boolean, replacementKey?: 
     }
     function save() {
       // La mesure précède la disparition de la grille, qui peut ramener scrollY à zéro.
-      try { sessionStorage.setItem(storageKey, JSON.stringify(position)) } catch { /* Stockage facultatif. */ }
+      saveLibraryScroll(key, position, generation)
+    }
+    function saveVisiblePosition() {
+      measure()
+      save()
     }
     const beforeLink = (event: MouseEvent) => {
       if (event.target instanceof Element && event.target.closest('.video-grid a')) {
-        measure()
-        save()
+        saveVisiblePosition()
       }
     }
     measure()
     window.addEventListener('scroll', measure, { passive: true })
-    window.addEventListener('pagehide', save)
+    window.addEventListener('pagehide', saveVisiblePosition)
+    // Précédent peut arriver avant l'événement scroll qui mesure le dernier déplacement.
+    window.addEventListener('popstate', saveVisiblePosition, true)
     document.addEventListener('click', beforeLink, true)
     return () => {
       window.removeEventListener('scroll', measure)
-      window.removeEventListener('pagehide', save)
+      window.removeEventListener('pagehide', saveVisiblePosition)
+      window.removeEventListener('popstate', saveVisiblePosition, true)
       document.removeEventListener('click', beforeLink, true)
       save()
     }

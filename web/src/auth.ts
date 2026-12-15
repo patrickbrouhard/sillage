@@ -1,3 +1,5 @@
+import { clearLibraryScroll } from './libraryScrollStorage'
+
 /** État partagé sans secret persistant côté navigateur. */
 export interface AuthState {
   status: 'loading' | 'authenticated' | 'locked' | 'anonymous' | 'unavailable'
@@ -90,6 +92,7 @@ export async function login(username: string, password: string): Promise<void> {
 export async function logout(all = false): Promise<void> {
   const response = await apiFetch('/api/v1/auth/' + (all ? 'logout-all' : 'logout'), { method: 'POST' })
   if (!response.ok) throw new Error('Déconnexion non confirmée. Réessayez.')
+  clearLibraryScroll()
   epoch++
   publish({ status: 'anonymous', mounted: false, csrf: '', message: '' })
   channel?.postMessage('lock')
