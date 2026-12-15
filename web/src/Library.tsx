@@ -8,6 +8,7 @@ import { LibraryFilters } from './LibraryFilters'
 import { LibraryCombobox } from './LibraryCombobox'
 import { browseLibrary, listLibraryPublishers } from './libraryApi'
 import type { LibraryPage, LibraryPublisher } from './libraryApi'
+import { catalogID, libraryID } from './libraryID'
 import { useLibraryHistory } from './libraryHistory'
 import { useTagCatalog } from './useTagCatalog'
 import { VideoCard } from './VideoCard'
@@ -70,8 +71,10 @@ export function Library({ actionsHost }: { actionsHost: HTMLDivElement | null })
   const [params, setParams] = useSearchParams()
   const query = new URLSearchParams([...params].filter(([key]) => libraryKeys.includes(key))).toString()
   const rawTagIDs = params.getAll('tag_id')
-  const tagIDs = [...new Set(rawTagIDs)]
-  const publisherID = params.get('publisher_id')
+  const tagIDs = [...new Set(rawTagIDs.map(value => libraryID(value) ?? value))]
+  const publisherValue = params.get('publisher_id')
+  const publisherID = publisherValue === null ? null : libraryID(publisherValue)
+  const tagLimit = tagIDs.length >= maxTags || rawTagIDs.length > maxTags
   const catalog = useTagCatalog()
   const publishers = useLibraryPublishers()
   const [attempt, setAttempt] = useState(0)
@@ -88,10 +91,10 @@ export function Library({ actionsHost }: { actionsHost: HTMLDivElement | null })
   })), [publishers.values])
   const criteria: { key: string; value?: string; label: string }[] = [
     ...tagIDs.map(value => ({
-      key: 'tag_id', value, label: catalog.tags.find(tag => String(tag.id) === value)?.name ?? ('Tag n° ' + value),
+      key: 'tag_id', value, label: catalog.tags.find(tag => catalogID(tag.id) === value)?.name ?? ('Tag n° ' + value),
     })),
     ...(params.has('publisher_id') ? [{
-      key: 'publisher_id', label: publisherLabel(publishers.values.find(p => String(p.id) === publisherID), publisherID ?? ''),
+      key: 'publisher_id', label: publisherLabel(publishers.values.find(p => publisherID !== null && catalogID(p.id) === publisherID), publisherID ?? publisherValue ?? ''),
     }] : []),
     ...presenceFilters.filter(([key]) => params.has(key)).map(([key, label]) => ({
       key, label: params.get(key) === 'true' ? 'Avec ' + label.toLocaleLowerCase('fr')
@@ -164,16 +167,22 @@ export function Library({ actionsHost }: { actionsHost: HTMLDivElement | null })
       {actionsHost && createPortal(<>
         <LibraryFilters count={criteria.length}>
           <LibraryCombobox label="Filtrer par tag" placeholder="Rechercher un tag…"
-            options={tagIDs.length >= maxTags ? [] : activeTagOptions.filter(tag => !tagIDs.includes(String(tag.id)))}
+            options={tagLimit ? [] : activeTagOptions.filter(tag => {
+              const id = catalogID(tag.id)
+              return id !== null && !tagIDs.includes(id)
+            })}
             onSelect={addTag} />
-          {tagIDs.length >= maxTags && <p className="muted">Limite de 32 tags sélectionnés.</p>}
+          {tagLimit && <p className="muted">Limite de 32 tags sélectionnés.</p>}
           {catalog.loading && <p className="muted">Chargement des tags…</p>}
           {catalog.error && <div role="alert" className="notice error">
             <p>{catalog.error}</p>
             <button type="button" className="button" onClick={catalog.refresh}>Réessayer les tags</button>
           </div>}
           <LibraryCombobox label="Filtrer par compte de publication" placeholder="Nom ou identifiant externe…"
-            options={publisherOptions.filter(p => String(p.id) !== publisherID)}
+            options={publisherOptions.filter(p => {
+              const id = catalogID(p.id)
+              return id !== null && id !== publisherID
+            })}
             onSelect={value => setCriterion('publisher_id', value)} />
           {publishers.loading && <p className="muted">Chargement des comptes de publication…</p>}
           {publishers.error && <div role="alert" className="notice error">
@@ -211,7 +220,15 @@ export function Library({ actionsHost }: { actionsHost: HTMLDivElement | null })
           <button type="button" aria-label={key === 'tag_id' ? 'Retirer le filtre de tag : ' + label : 'Retirer le filtre : ' + label}
             onClick={() => {
               actionsHost?.querySelector<HTMLButtonElement>('.library-filter-trigger')?.focus({ preventScroll: true })
-              update(next => value !== undefined ? next.delete(key, value) : next.delete(key))
+              update(next => {
+                if (value === undefined) next.delete(key)
+                else {
+                  // Les variantes décimales d'un même tag constituent un seul critère.
+                  for (const raw of rawTagIDs) {
+                    if ((libraryID(raw) ?? raw) === value) next.delete(key, raw)
+                  }
+                }
+              })
             }}>
             <span aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
               strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12 M6 18 18 6" /></svg></span>

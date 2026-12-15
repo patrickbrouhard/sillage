@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { catalogID } from './libraryID'
 import type { LibraryVideo } from './libraryApi'
 import { VideoThumbnail } from './VideoThumbnail'
 import { providerLabel } from './videoPresentation'
@@ -18,8 +19,10 @@ export function VideoCard({ video, publisherID, origin }: {
   const source = video.sources[0]
   const title = source?.title || 'Vidéo sans titre'
   const publisher = source?.publisher
-  const alternate = publisherID && String(publisher?.id) !== publisherID
-    ? video.sources.find(item => String(item.publisher?.id) === publisherID)?.publisher
+  const publisherLinkID = catalogID(publisher?.id)
+  const publisherName = publisher?.name ?? (publisher ? 'Compte de publication sans nom' : 'Compte de publication non renseigné')
+  const alternate = publisherID && publisherLinkID !== publisherID
+    ? video.sources.find(item => catalogID(item.publisher?.id) === publisherID)?.publisher
     : null
   const available = indicators.filter(([key]) => video[key])
 
@@ -36,9 +39,9 @@ export function VideoCard({ video, publisherID, origin }: {
             {title}
           </Link>
         </h2>
-        <p className="publisher">{publisher
-          ? <Link to={'/?publisher_id=' + publisher.id}>{publisher.name ?? 'Compte de publication sans nom'}</Link>
-          : 'Compte de publication non renseigné'}</p>
+        <p className="publisher">{publisherLinkID
+          ? <Link to={'/?publisher_id=' + publisherLinkID}>{publisherName}</Link>
+          : publisherName}</p>
         {alternate && <p className="publisher">Autre source · <Link to={'/?publisher_id=' + alternate.id}>
           {alternate.name ?? 'Compte de publication sans nom'}
         </Link></p>}
@@ -54,7 +57,7 @@ export function VideoCard({ video, publisherID, origin }: {
         {video.tags.length > 0 && (
           <ul className="tags" aria-label="Tags">
             {video.tags.map((tag) => <li key={tag.id}>
-              <Link to={'/?tag_id=' + tag.id}>{tag.name}</Link>
+              {catalogID(tag.id) ? <Link to={'/?tag_id=' + tag.id}>{tag.name}</Link> : tag.name}
             </li>)}
           </ul>
         )}

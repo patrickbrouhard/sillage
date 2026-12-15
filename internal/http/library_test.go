@@ -53,6 +53,9 @@ func TestLibraryREST(t *testing.T) {
 		{"", 1, 1, 1},
 		{"tag_id=1&tag_id=1&tag_id=2&has_note=false", 1, 1, 1},
 		{"tag_id=3", 1, 0, 0},
+		{"tag_id=01&tag_id=1&tag_id=002", 1, 1, 1},
+		{strings.Repeat("tag_id=01&", 32), 1, 1, 1},
+		{"tag_id=09007199254740993&publisher_id=09223372036854775807", 1, 0, 0},
 		{"publisher_id=4", 1, 0, 0},
 		{"page=1001", 1001, 1, 0},
 	} {

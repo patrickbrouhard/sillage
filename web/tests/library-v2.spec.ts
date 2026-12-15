@@ -117,3 +117,46 @@ test('ouvre le publisher de la carte comme lien natif à critère unique', async
   await publisher.press('Enter')
   await expect(page).toHaveURL('/?publisher_id=8')
 })
+
+test('les graphies décimales partagent leurs libellés, suggestions et suppressions', async ({ page }) => {
+  await page.route('**/api/v1/tags', route => route.fulfill({ json: {
+    tags: [{ id: 7, name: 'SQLite' }, { id: 12, name: 'Linux' }],
+  } }))
+  await page.route('**/api/v1/publishers', route => route.fulfill({ json: { publishers: [channel] } }))
+  await page.route('**/api/v1/library*', route => route.fulfill({ json: libraryPage([card(42)]) }))
+  const url = '/?tag_id=07&tag_id=7&publisher_id=008&other=kept'
+  const requested = page.waitForRequest(request => request.url().includes('/api/v1/library?'))
+  await page.goto(url)
+  expect(new URL((await requested).url()).search).toBe('?tag_id=07&tag_id=7&publisher_id=008')
+  await expect(page.getByRole('button', { name: 'Retirer le filtre de tag : SQLite' })).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Retirer le filtre : Les ateliers du code' })).toBeVisible()
+  await expect(page.getByText('Autre source')).toHaveCount(0)
+  await page.getByRole('button', { name: /^Filtres/ }).click()
+  const tag = page.getByRole('combobox', { name: 'Filtrer par tag' })
+  await tag.fill('SQLite')
+  await expect(page.getByRole('option', { name: 'SQLite', exact: true })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Retirer le filtre de tag : SQLite' }).click()
+  await expect(page).toHaveURL('/?publisher_id=008&other=kept')
+  await page.goBack()
+  await expect(page).toHaveURL(url)
+})
+
+test('les int64 de l’URL restent exacts et les requêtes invalides restent visibles', async ({ page }) => {
+  await page.route('**/api/v1/tags', route => route.fulfill({ json: {
+    tags: [{ id: 9007199254740992, name: 'Libellé arrondi ambigu' }],
+  } }))
+  await page.goto('/?tag_id=09007199254740993&tag_id=9007199254740993&other=kept')
+  await expect(page.getByRole('button', { name: 'Retirer le filtre de tag : Tag n° 9007199254740993' })).toHaveCount(1)
+  await expect(page.getByText('Libellé arrondi ambigu')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Aucune vidéo pour ce tag' })).toBeVisible()
+  await page.getByRole('button', { name: /Retirer le filtre de tag/ }).click()
+  await expect(page).toHaveURL('/?other=kept')
+  for (const invalid of ['-7', '9223372036854775808', '0']) {
+    await page.goto('/?tag_id=' + invalid)
+    await expect(page.getByRole('alert')).toContainText('Un paramètre de bibliothèque est invalide.')
+  }
+  await page.goto('/?' + Array(33).fill('tag_id=07').join('&'))
+  await expect(page.getByRole('alert')).toContainText('Un paramètre de bibliothèque est invalide.')
+  await expect(page.getByRole('button', { name: 'Retirer le filtre de tag : Tag n° 7' })).toHaveCount(1)
+})
