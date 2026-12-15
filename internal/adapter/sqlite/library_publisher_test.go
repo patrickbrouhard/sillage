@@ -81,7 +81,7 @@ func BenchmarkLibraryPublisher(b *testing.B) {
 					count := "SELECT COUNT(*) FROM videos v WHERE " + variant.predicate
 					ids := "SELECT v.id FROM videos v WHERE " + variant.predicate +
 						" ORDER BY v.created_at DESC, v.id DESC LIMIT 24 OFFSET ?"
-					deep := int64((size/2 - 1) / library.PageSize)
+					deep := int64((size/2 - library.PageSize) / library.PageSize)
 					for _, scenario := range []struct {
 						name, sql string
 						args      []any

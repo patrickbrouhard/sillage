@@ -138,6 +138,24 @@ func TestMCPBrowseAndDiscoverLibrary(t *testing.T) {
 		second.HasMore || len(second.Items) != 2 || first.Items[49].ID == second.Items[0].ID {
 		t.Fatalf("catalog pages: %+v, %+v", first, second)
 	}
+	if _, err := lib.db.Exec(`
+		WITH RECURSIVE seq(id) AS (
+			SELECT 1 UNION ALL SELECT id + 1 FROM seq WHERE id < 52
+		)
+		INSERT INTO publishers (provider, external_id, name)
+		SELECT 'youtube', 'UCrecette' || id, 'Compte de recette ' || id FROM seq
+	`); err != nil {
+		t.Fatal(err)
+	}
+	firstPublisher := decodeLibraryResult[listPageDTO[publisherDiscoveryDTO]](t,
+		call(t, session, "list_publishers", map[string]any{"query": "recette"}))
+	secondPublisher := decodeLibraryResult[listPageDTO[publisherDiscoveryDTO]](t,
+		call(t, session, "list_publishers", map[string]any{"query": "recette", "page": 2}))
+	if firstPublisher.Total != 52 || !firstPublisher.HasMore || len(firstPublisher.Items) != 50 ||
+		secondPublisher.Total != 52 || secondPublisher.HasMore || len(secondPublisher.Items) != 2 ||
+		firstPublisher.Items[49].ID >= secondPublisher.Items[0].ID || secondPublisher.Items[1].VideoCount != 0 {
+		t.Fatalf("publisher pages: %+v, %+v", firstPublisher, secondPublisher)
+	}
 
 }
 
