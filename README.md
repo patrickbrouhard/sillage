@@ -10,7 +10,9 @@
 
 YouTube est actuellement la source prise en charge. La conception distingue la vidéo comme objet de connaissance (`Video`), sa provenance (`VideoSource`) et son éventuel fichier local (`MediaFile`). Le projet est **self-hosted**, utilisable sans intelligence artificielle et toujours en développement.
 
-> **État du projet :** le socle de travail vidéo est fonctionnel. L’authentification Web locale et OIDC est disponible ; MCP permet la consultation et l’enrichissement avec des clés à permissions ; l’IA intégrée reste à développer. Voir la [roadmap](docs/05-roadmap.md) pour les prochains jalons.
+> **Le MVP produit est atteint.** Sillage prépare une première distribution publique,
+> de préférence en `0.x`, avec publication du code sous licence open source et image Docker
+> prête à l’emploi. La [roadmap](docs/05-roadmap.md) détaille les jalons prévus.
 
 ## Déploiement déclaratif sans interaction
 
@@ -25,19 +27,24 @@ Le [démarrage Docker interactif](#démarrage-rapide-avec-docker) reste égaleme
 - **Bibliothèque** : ajout de vidéos YouTube par URL, extraction des métadonnées avec `yt-dlp`, détection des doublons et consultation des fiches.
 - **Classement** : catalogue partagé sur `/tags` avec compteurs, renommage et suppression ; filtre de bibliothèque par tag ; associations explicites des comptes de publication et personnes, accessibles par REST.
 - **Espace de travail** : lecteur vidéo, note Markdown et transcription, avec mise en page adaptée aux écrans desktop et mobile. En-tête compact, navigation latérale, thèmes clair/sombre/système et panneaux Note/Informations.
+- **Chapitres** : acquisition et actualisation par source, sommaire interactif et insertion dans la note.
 - **Notes** : éditeur CodeMirror 6, lecture Markdown/GFM, sauvegarde automatique, protection par révision contre les écrasements concurrents, historique Undo/Redo et références temporelles interactives.
 - **Transcriptions YouTube** : acquisition explicite de sous-titres automatiques sélectionnés, conservation du JSON3, lecture hors réseau depuis le snapshot, recherche textuelle locale, navigation par timestamp et citation d'extraits dans la note.
-- **Lecture distante et locale** : lecteur YouTube ou HTML5 natif, conservation volontaire d'une vidéo avec `yt-dlp`, suivi du téléchargement, consultation des propriétés techniques, suppression explicite du fichier et bascule entre lecteurs. Si le fichier est disponible à l'ouverture, **Local** est sélectionné en premier ; aucune lecture ne démarre automatiquement.
+- **Lecture distante et locale** : lecteur YouTube ou HTML5 natif, conservation volontaire d'une vidéo avec `yt-dlp`, reprise de lecture par source, suivi du téléchargement, consultation des propriétés techniques, suppression explicite du fichier et bascule entre lecteurs. Si le fichier est disponible à l'ouverture, **Local** est sélectionné en premier ; aucune lecture ne démarre automatiquement.
 - **Captures PNG** : extraction d'une image au temps courant avec `ffmpeg`, insertion dans la note et conservation indépendante du fichier vidéo et du Markdown qui la référence.
 - **Recherche globale** : titres et descriptions des sources, publishers, tags directs et notes ; résultats paginés, extraits et explications.
 - **MCP** : quatre lectures et quatre outils d’enrichissement, avec des permissions administrées depuis le Web.
 - **API REST** : accès aux vidéos, notes, tags, transcriptions, publishers, personnes, fichiers locaux et captures.
 
-La recherche **dans une transcription ouverte** reste distincte de la recherche globale, qui n’indexe pas les transcriptions. L’IA intégrée, l’import de vidéos locales et les annotations structurées constituent des travaux futurs.
+La recherche **dans une transcription ouverte** reste distincte de la recherche globale, qui n’indexe pas les transcriptions.
+
+La collaboration avec les agents IA externes est une orientation forte du produit.
+Le propriétaire peut déjà déléguer des lectures et des écritures via [MCP](docs/mcp.md).
+Le développement de l’IA intégrée est reporté indéfiniment.
 
 ## Démarrage rapide avec Docker
 
-La distribution initiale cible **Linux AMD64**, notamment Linux natif et WSL2, avec Docker Engine et Compose v2 (ou Docker Desktop intégré à WSL2). L'image rassemble le serveur Go, le frontend compilé, `yt-dlp`, Deno, `ffmpeg` et `ffprobe`. Il n'est pas nécessaire de les installer séparément sur l'hôte.
+La construction locale actuelle cible **Linux AMD64**, notamment Linux natif et WSL2, avec Docker Engine et Compose v2 (ou Docker Desktop intégré à WSL2). L'image rassemble le serveur Go, le frontend compilé, `yt-dlp`, Deno, `ffmpeg` et `ffprobe`. Il n'est pas nécessaire de les installer séparément sur l'hôte.
 
 Depuis la racine du dépôt :
 
@@ -578,7 +585,6 @@ Serveur Go (net/http + Chi)
      └── ffmpeg / ffprobe
 
 Adapter MCP authentifié par clé à permissions → mêmes services métier
-Futur : IA intégrée et autres sources → mêmes services métier
 ```
 
 Les services applicatifs et le domaine restent indépendants des handlers HTTP, de SQLite et des outils externes. SQLite utilise `modernc.org/sqlite`, des migrations SQL embarquées et `PRAGMA user_version`. Les données temporelles dans un média sont des entiers en **millisecondes** ; les dates de calendrier sont des timestamps UTC.
@@ -591,6 +597,8 @@ La documentation de référence est organisée ainsi :
 | [01-product-and-ux.md](docs/01-product-and-ux.md) | Parcours et règles UX actuelles |
 | [02-domain-model.md](docs/02-domain-model.md) | Entités métier, identités et invariants |
 | [03-architecture.md](docs/03-architecture.md) | Services, adapters, API et garanties techniques |
+| [search.md](docs/search.md) | Indexation, requêtes, résultats et validation de la recherche globale |
+| [cybersecurity.md](docs/cybersecurity.md) | Modèle de menace et choix de cybersécurité |
 | [configuration.md](docs/configuration.md) | Provisionnement déclaratif, secrets, adoption et récupération |
 | [security.md](docs/security.md) | Propriétaire, sessions Web, administration et continuité des notes |
 | [api-keys.md](docs/api-keys.md) | Gestion des clés, permissions, confirmation d’identité et révocation |
@@ -605,6 +613,7 @@ Les instructions de travail propres au dépôt sont dans [AGENTS.md](AGENTS.md).
 
 ## Prochaines étapes
 
-Les prochains essais MCP portent sur l’enrichissement avec un agent et l’émission de clés d’écriture avec Authelia. L’administration Web de l’identité du propriétaire (A3.3) et le déploiement homelab restent des tranches distinctes. L’IA intégrée reste à cadrer. La recherche de passages de transcription et la navigation temporelle depuis les résultats restent des extensions distinctes.
-
-La [roadmap](docs/05-roadmap.md) donne l'état des jalons et leurs objectifs ; [les questions ouvertes](docs/06-open-questions.md) recensent les choix qui ne sont pas encore tranchés. Leur présence dans ces fichiers ne signifie pas qu'ils sont implémentés ou approuvés.
+Le prochain jalon est **Bibliothèque V2**. Il vise à améliorer le classement, les filtres,
+les tris et la navigation à partir des données existantes. La [roadmap](docs/05-roadmap.md)
+présente l’ordre prévu jusqu’à la première distribution publique. Les [questions ouvertes](docs/06-open-questions.md)
+distinguent les modalités à définir des pistes non planifiées.

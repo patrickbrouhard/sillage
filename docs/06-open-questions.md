@@ -1,38 +1,101 @@
-# Open questions
+# Questions ouvertes — Sillage
 
-Ce document recense les **décisions non encore prises**, les problèmes à résoudre et les pistes d'évolution de Sillage.
+La [roadmap](05-roadmap.md) fixe les orientations. Ce document distingue les modalités
+des prochains jalons, les questions transversales et les pistes sans engagement de
+développement. Reporter les décisions prises dans les documents de référence concernés
+et retirer ou reformuler les questions résolues.
 
-Il ne constitue ni une roadmap ni une liste de fonctionnalités approuvées. La présence d'un sujet ne signifie pas que son implémentation est décidée ou prioritaire.
+## 1. Arbitrages relatifs à la première version publique
 
-Les comportements déjà implémentés et les décisions en vigueur sont décrits dans les documents de référence :
+Pour chaque jalon, quels usages par des agents IA externes justifient une évolution
+des [outils MCP](mcp.md) et de leurs [permissions](api-keys.md) ?
 
-- `01-product-and-ux.md` — produit et UX ;
-- `02-domain-model.md` — modèle de domaine ;
-- `03-architecture.md` — architecture ;
-- `04-tech-stack-and-decisions.md` — décisions techniques.
+### 1.1 Bibliothèque V2
 
-Lorsqu'une question est résolue, reporter la décision dans le document de référence concerné et retirer ou reformuler la question ici.
+La [bibliothèque actuelle](01-product-and-ux.md#12-bibliothèque) accepte un tag unique
+dans l’URL et présente les ajouts les plus récents en premier. La liste de vidéos
+n’est pas paginée. Exploiter en priorité les données et entités existantes.
 
-## 1. Domaine
+- Quels critères proposer parmi les tags, publishers, personnes, dates, durées et disponibilités d’une note, d’un média ou d’une transcription ?
+- Comment combiner plusieurs tags et distinguer les associations directes des relations via un publisher ?
+- Quels tris proposer et avec quel ordre par défaut et quel départage ?
+- Comment parcourir une grande bibliothèque et retrouver ses filtres et sa position au retour d’une fiche ?
+- Quelle évolution de la liste REST en découle ? Quelles conventions partager avec la recherche ?
+- Quel usage faire du point de reprise sans en déduire un état de visionnage ?
 
-### 1.1 Notes et annotations
+### 1.2 Recherche globale V2
 
-Sillage possède actuellement une note Markdown principale facultative par vidéo, avec sauvegarde et contrôle de révision. Les références temporelles Markdown ne constituent pas des `Annotation` structurées.
+La [recherche actuelle](search.md) retourne une fois chaque vidéo, avec pagination
+et tri par pertinence ou date d’ajout. Elle exclut les transcriptions, y compris
+dans [`search_videos`](mcp.md#search_videos). La recherche locale dans une transcription
+ouverte reste un parcours distinct.
 
-Questions ouvertes :
+- Quelles transcriptions conservées indexer ? Comment reconstruire et actualiser la représentation dérivée, notamment si un snapshot manque, sans acquisition distante implicite ?
+- Comment identifier les passages par source et position indépendamment du futur découpage d’affichage ?
+- Comment traiter les termes répartis entre plusieurs passages, sources ou champs ? Comment classer les longues transcriptions ?
+- Faut-il grouper les passages par vidéo ou les présenter séparément ? Quel contexte, quels extraits et quelle pagination retenir ?
+- Comment ouvrir la bonne source si elle diffère de la source de travail habituelle ? Quelle priorité donner au passage demandé face au point de reprise ? Que présenter si le lecteur est indisponible ?
+- Comment faire évoluer les résultats REST et MCP en préservant les usages et les limites des clients existants ?
 
-- Une `Annotation` doit-elle toujours être distincte du Markdown ?
-- Peut-on transformer explicitement une référence temporelle Markdown en annotation structurée ?
-- Comment représenter et modifier une annotation depuis la note ?
-- Faut-il permettre la création d'annotations indépendantes de la note ?
-- Faut-il prévoir des types d'annotations ou une catégorisation ?
-- Dans quels cas plusieurs notes par vidéo seraient-elles utiles ?
-- Faut-il permettre la suppression explicite d'une note, avec quelle sémantique pour une note vide ou absente ?
-- Un historique des versions de notes apporterait-il une valeur suffisante au-delà du contrôle de révision existant ?
+### 1.3 Chapitres V2
 
-Ne pas introduire de synchronisation automatique entre Markdown et annotations sans avoir défini et testé le workflow correspondant.
+Les [chapitres acquis](02-domain-model.md#chapitres-de-la-source) appartiennent à une
+source et sont consultables via `get_video`. Leur actualisation remplace le chapitrage
+acquis en cas de succès. Les références déjà insérées dans une note restent sous
+le contrôle de l’utilisateur.
 
-### 1.2 Identité et sources vidéo
+- Comment créer, déplacer, renommer et supprimer un chapitre ? Comment éditer les bornes, les intervalles vides et la dernière fin inconnue ?
+- Comment distinguer les chapitres acquis du travail manuel ? Faut-il conserver un chapitrage personnalisé complet ou des modifications ciblées ?
+- Comment protéger ce travail lors d’une actualisation, retrouver le découpage d’origine et gérer les modifications concurrentes ?
+- Quel chapitrage afficher, exposer aux agents, insérer et exporter ?
+- Quelles opérations d’écriture MCP et quelles permissions prévoir ? Les garanties nécessaires permettent-elles de les livrer dans la même tranche ?
+
+### 1.4 Portabilité
+
+Privilégier Markdown et vérifier la réutilisation dans Obsidian sans en dépendre.
+L’export de connaissances est distinct de la [sauvegarde à froid](../README.md#sauvegarde-à-froid-sous-docker)
+et d’un éventuel import.
+
+- Exporter une vidéo, une sélection ou toute la bibliothèque ? Quels formats complémentaires et quelle organisation des fichiers seraient utiles ?
+- Quelles métadonnées, associations, citations, transcriptions et versions du chapitrage inclure ?
+- Comment produire une copie autonome sans modifier la note originale ? Comment adapter les URI `sillage://`, les callouts et les liens temporels en préservant la source et la position ?
+- Comment inclure les captures référencées par `/api/v1/assets/{id}/content`, traiter les références entre vidéos et signaler les ressources indisponibles ?
+- Comment vérifier la lisibilité et la résolution des liens hors de l’installation, dans Obsidian et dans d’autres lecteurs Markdown ?
+
+### 1.5 Transcription V2
+
+Les [blocs actuels](01-product-and-ux.md#52-regroupement-et-navigation-temporelle)
+utilisent des intervalles fixes de dix secondes.
+
+- Comment définir des segments lisibles, notamment sans ponctuation ? Phrases, pauses ou unités de sens ?
+- Comment présenter les timestamps et préserver la précision des citations, des recherches et de la navigation lorsque les frontières changent ?
+- Sur quels exemples et selon quels critères comparer la lisibilité des découpages ?
+
+**Investigation sur la segmentation naturelle**
+
+Comparer les frontières affichées par YouTube avec les informations JSON3 (`tStartMs`, `dDurationMs`, `tOffsetMs`, événements et fragments), ainsi qu'avec la ponctuation et les pauses éventuelles.
+
+Aucune explication de l'algorithme de regroupement de YouTube n'est actuellement démontrée. Aucune méthode de segmentation naturelle ni de reconnaissance des interlocuteurs n'est retenue.
+
+Référence de recherche : [E2E Segmenter — Google Research](https://research.google/pubs/e2e-segmenter-joint-segmenting-and-decoding-for-long-form-asr/).
+
+### 1.6 Première distribution publique
+
+Le code sera publié sous licence open source et une image Docker prête à l’emploi sera
+proposée. Le [déploiement actuel](../README.md#démarrage-rapide-avec-docker) repose
+sur une construction locale pour Linux AMD64. La diffusion du logiciel et l’exposition
+réseau d’une instance personnelle sont des choix distincts.
+
+- Quelle licence open source et quelles modalités de diffusion retenir ?
+- Quel numéro privilégier dans la série `0.x` ? Comment versionner les images et publier les changements ?
+- Quel registre, quelles architectures et quels environnements prendre en charge ?
+- Quels critères de publication fixer ? Quels parcours d’installation, de mise à jour, de migration et de restauration valider ?
+- Quels essais réels prévoir pour YouTube, les navigateurs, les clients MCP et l’authentification ?
+- Quelle documentation proposer pour le démarrage, l’exploitation, la sécurité, le signalement de problèmes et la maintenance des dépendances externes ?
+
+## 2. Questions transversales
+
+### 2.1 Identité et sources vidéo
 
 `Video` représente l'objet métier indépendant de ses `VideoSource`. Un `MediaFile` constitue une représentation physique locale, pas une nouvelle vidéo.
 
@@ -48,7 +111,7 @@ Questions ouvertes :
 
 Le support des sources locales et des providers supplémentaires reste distinct de la lecture des fichiers déjà téléchargés, qui est implémentée.
 
-### 1.3 Métadonnées et publishers
+### 2.2 Métadonnées et publishers
 
 Questions ouvertes :
 
@@ -65,7 +128,7 @@ Questions ouvertes :
 
 Ces possibilités ne doivent pas introduire de rapprochement automatique entre personnes et publishers sans règle métier explicite.
 
-### 1.4 Temps, références et provenance
+### 2.3 Temps, références et provenance
 
 Les références temporelles utilisent actuellement des identités explicites de vidéo et de source, avec un `start_ms`. Les captures sont également rattachées à leur source.
 
@@ -81,9 +144,7 @@ Questions ouvertes :
 
 Aucun modèle générique de timeline ni mécanisme de synchronisation inter-sources n'est décidé.
 
-## 2. Stockage et persistance
-
-### 2.1 SQLite et migrations
+### 2.4 SQLite et migrations
 
 Les identités, le driver SQLite et le système initial de migrations sont déjà choisis et implémentés.
 
@@ -93,21 +154,21 @@ Restent à évaluer :
 - L'activation du mode WAL apporte-t-elle un bénéfice réel pour les usages concurrents de Sillage ?
 - À partir de quel niveau de complexité faudrait-il envisager Goose ou un autre outil de migrations ?
 - Comment sécuriser les migrations sur une base contenant des données utilisateur importantes ?
-- Quelle stratégie de sauvegarde et de restauration de SQLite adopter ?
+- Comment compléter la sauvegarde à froid du répertoire de données ?
 - Quels tests de restauration et de migration sont nécessaires avant une distribution plus large ?
 
-### 2.2 Cycle de vie et suppression des données
+### 2.5 Cycle de vie et suppression des données
 
 Questions ouvertes :
 
-- Quelle politique de suppression adopter selon les entités : suppression physique, cascade contrôlée ou suppression logique ?
+- Au-delà des règles en vigueur pour les vidéos, les médias et les tags, quelle politique adopter pour les autres entités : suppression physique, cascade contrôlée ou suppression logique ?
 - Comment supprimer une personne ou un publisher sans perdre ou altérer les associations utilisateur encore pertinentes ?
 - Une fusion de tags apporterait-elle un bénéfice au-delà du renommage et de la suppression explicites ?
 - Comment distinguer les données utilisateur durables des caches et représentations techniques pouvant être reconstruits ?
 
 Les règles de conservation déjà implémentées ne doivent pas être modifiées implicitement par l'introduction d'une opération de nettoyage.
 
-### 2.3 Transcriptions et snapshots
+### 2.6 Transcriptions et snapshots
 
 Les transcriptions sont actuellement persistées avec un snapshot JSON3 local après acquisition réussie. Le GET ne déclenche pas de nouvelle acquisition distante.
 
@@ -121,7 +182,7 @@ Questions ouvertes :
 - Une future sélection explicite de pistes nécessite-t-elle la persistance d'un identifiant de piste propre au provider ?
 - Faut-il proposer des outils de vérification et de réparation des transcriptions stockées ?
 
-### 2.4 Assets et organisation des fichiers
+### 2.7 Assets et organisation des fichiers
 
 Questions ouvertes :
 
@@ -130,9 +191,54 @@ Questions ouvertes :
 - Quelle politique de sauvegarde et de restauration garantirait la cohérence entre SQLite et les fichiers ?
 - Quels outils de maintenance seraient utiles pour identifier des fichiers manquants, abandonnés ou corrompus ?
 
-## 3. Médias et acquisitions
+### 2.8 Exploitation et extensions de MCP
 
-### 3.1 Conservation et maintenance des médias
+Le catalogue de lecture et d’enrichissement, les permissions et la confirmation des clés d’écriture sont définis dans [MCP](mcp.md) et [Clés API](api-keys.md). Les questions ouvertes portent sur l’exploitation et les extensions du transport.
+
+- Quelle configuration HTTPS et reverse proxy documenter pour le déploiement homelab ?
+- Si des clients tronquent les transcriptions représentatives, faut-il agir sur leur
+  configuration, les plafonds ou un futur contrat de lecture de contenus longs ?
+- Quels besoins concrets justifieraient resources, opérations longues ou autres capacités
+  supplémentaires, sans les anticiper dans la V1 ?
+
+### 2.9 Identité et administration
+
+Le propriétaire unique et la bibliothèque unique, la connexion locale autonome et
+la connexion OIDC conduisant à cette même identité sont implémentés.
+A1 + A2 sont définis dans [Sécurité](security.md), A3.1 dans [Configuration](configuration.md). A3.2 fournit OIDC, avec possibilité
+de désactiver le login Web local tout en conservant une récupération administrative.
+
+Restent ouverts :
+
+- Quel parcours d’association interactive proposer dans une éventuelle évolution A3.3, lorsque l’autorité déclarative ne l’administre pas ?
+- Quels éléments de l'identité visuelle restent à stabiliser ?
+- Un besoin réel justifiera-t-il un jour plusieurs utilisateurs ou bibliothèques ?
+
+Aucune architecture multi-utilisateur n'est anticipée.
+
+## 3. Pistes futures non planifiées
+
+Les questions de sources supplémentaires et d’exploitation figurent aussi dans les
+[questions transversales](#2-questions-transversales).
+
+### 3.1 Notes et annotations
+
+Sillage possède actuellement une note Markdown principale facultative par vidéo, avec sauvegarde et contrôle de révision. Les références temporelles Markdown ne constituent pas des `Annotation` structurées.
+
+Questions ouvertes :
+
+- Une `Annotation` doit-elle toujours être distincte du Markdown ?
+- Peut-on transformer explicitement une référence temporelle Markdown en annotation structurée ?
+- Comment représenter et modifier une annotation depuis la note ?
+- Faut-il permettre la création d'annotations indépendantes de la note ?
+- Faut-il prévoir des types d'annotations ou une catégorisation ?
+- Dans quels cas plusieurs notes par vidéo seraient-elles utiles ?
+- Faut-il permettre la suppression explicite d'une note, avec quelle sémantique pour une note vide ou absente ?
+- Un historique des versions de notes apporterait-il une valeur suffisante au-delà du contrôle de révision existant ?
+
+Ne pas introduire de synchronisation automatique entre Markdown et annotations sans avoir défini et testé le workflow correspondant.
+
+### 3.2 Conservation et maintenance des médias
 
 Le téléchargement volontaire, la conservation d'un `MediaFile`, ses métadonnées techniques, la suppression explicite et la lecture locale sont implémentés.
 
@@ -150,7 +256,7 @@ Questions ouvertes :
 
 La maintenance ne doit pas entraîner de suppression automatique de données conservées volontairement sans politique explicitement approuvée.
 
-### 3.2 Lecture et compatibilité
+### 3.3 Lecture et compatibilité
 
 La lecture locale repose actuellement sur le lecteur HTML5 natif. Les fichiers téléchargés ne sont pas automatiquement convertis.
 
@@ -164,7 +270,7 @@ Questions ouvertes :
 
 Les problèmes éventuels de compatibilité doivent être évalués avant de décider d'introduire une chaîne de transcodage.
 
-### 3.3 Captures et bibliothèque d'images
+### 3.4 Captures et bibliothèque d’images
 
 La génération de captures PNG, leur conservation sous forme d'`Asset`, leur insertion et réinsertion dans la note et le catalogue Images par vidéo avec agrandissement sont implémentés. Les règles actuelles de consultation figurent dans [Product & UX](01-product-and-ux.md#67-images-de-la-vidéo).
 
@@ -203,7 +309,7 @@ Cette projection pourrait alimenter une future galerie globale : nombre d'utilis
 
 Aucune table, API, fonctionnalité de gestion ni échéance ne sont décidées. L'indexation d'autres références Markdown (temps, citations, annotations, clips) reste une piste distincte, sans abstraction générique anticipée.
 
-### 3.4 Clips vidéo durables
+### 3.5 Clips vidéo durables
 
 **Piste exploratoire, sans modèle ni implémentation décidés.**
 
@@ -225,9 +331,7 @@ Questions ouvertes :
 
 Aucune migration, API, opération de découpe ou fonction d'export ne découle automatiquement de cette piste.
 
-## 4. Frontend et expérience utilisateur
-
-### 4.1 Workspace et navigation
+### 3.6 Workspace et navigation
 
 Le workspace dispose actuellement de panneaux Lecteur, Note et Transcription, d'une lecture YouTube/Local et d'une interface responsive. Les récentes refontes ont également introduit les onglets Note/Informations, la navigation globale, l'en-tête compact et les surfaces vidéo 16:9.
 
@@ -246,7 +350,7 @@ La reprise par source entre sessions est définie dans [Product & UX](01-product
 
 Les validations manuelles non encore réalisées sur certains environnements constituent des tâches de recette, pas des décisions de conception.
 
-### 4.2 Éditeur Markdown et références enrichies
+### 3.7 Éditeur Markdown et références enrichies
 
 CodeMirror intègre déjà plusieurs améliorations de présentation : callouts, références temporelles compactes, navigation en Édition, Live Preview des titres ATX H1–H6 racine et de l’emphase, typographie commune et conservation de la session d'édition.
 
@@ -261,7 +365,7 @@ Questions ouvertes :
 
 Toute évolution doit préserver le Markdown brut comme source de vérité et les garanties actuelles de l'éditeur.
 
-### 4.3 Transcriptions
+### 3.8 Transcriptions avancées
 
 Sillage propose actuellement la consultation, la recherche locale, la sélection et la citation de transcriptions automatiques YouTube, avec regroupement de présentation fixe.
 
@@ -272,18 +376,18 @@ Questions ouvertes :
 - Faut-il prendre en charge les sous-titres manuels, les traductions ou les transcriptions corrigées ?
 - Comment distinguer un contenu source d'une version enrichie ou corrigée ?
 - Faut-il introduire une synchronisation automatique entre la position du lecteur et le défilement de la transcription ?
-- Les fragments temporels doivent-ils être regroupés en phrases ou en unités de sens plutôt qu'en blocs fixes ?
 - Comment identifier les changements d'interlocuteur si le besoin apparaît, sans supposer que JSON3 fournit une diarisation fiable ?
 
-**Investigation sur la segmentation naturelle**
+#### Reconnaissance vocale
 
-Comparer les frontières affichées par YouTube avec les informations JSON3 (`tStartMs`, `dDurationMs`, `tOffsetMs`, événements et fragments), ainsi qu'avec la ponctuation et les pauses éventuelles.
+- Quel moteur STT envisager lorsqu'aucune transcription exploitable n'est disponible ?
+- Faut-il générer des transcriptions localement, via un service distant ou les deux ?
+- Comment représenter leur provenance, leurs langues et leurs éventuelles corrections ?
+- La diarisation doit-elle être envisagée comme une fonctionnalité distincte ?
 
-Aucune explication de l'algorithme de regroupement de YouTube n'est actuellement démontrée. Aucune méthode de segmentation naturelle ni de reconnaissance des interlocuteurs n'est retenue.
+Aucun moteur STT ni modèle de diarisation n'est choisi.
 
-Référence de recherche : [E2E Segmenter — Google Research](https://research.google/pubs/e2e-segmenter-joint-segmenting-and-decoding-for-long-form-asr/).
-
-### 4.4 Gestion des entités et classement
+### 3.9 Gestion des entités et classement
 
 Questions ouvertes :
 
@@ -291,9 +395,18 @@ Questions ouvertes :
 - Comment présenter la distinction entre une personne, ses vidéos directement associées et celles publiées par ses publishers ?
 - Faut-il proposer des tags hiérarchiques, des alias, des catégories ou des couleurs individuelles ?
 - Quelles fonctions de gestion avancée du catalogue de tags seraient réellement utiles ?
-- Comment faire évoluer les filtres et le classement de la bibliothèque sans compliquer les interactions courantes ?
 
-### 4.5 Choix techniques d'interface
+Autres pistes de classement à évaluer selon les usages :
+
+- Collections et playlists.
+- Favoris.
+- États de visionnage et exploitation éventuelle de la progression dans la bibliothèque.
+- Vues sauvegardées.
+- Relations supplémentaires entre vidéos, personnes et publishers.
+
+Le besoin réel doit guider la priorité de ces fonctionnalités.
+
+### 3.10 Choix techniques d’interface
 
 - Un framework CSS supplémentaire, comme Tailwind, apporterait-il un avantage suffisant par rapport aux styles existants ?
 - Dans quels cas une bibliothèque de composants ou de lecteurs justifierait-elle une nouvelle dépendance ?
@@ -301,49 +414,35 @@ Questions ouvertes :
 
 Aucune adoption de framework supplémentaire n'est décidée.
 
-## 5. API et recherche
+### 3.11 API et recherche
 
-### 5.1 Évolutions REST
+La pagination de la recherche et ses deux tris existent déjà. Pour les autres parcours,
+partir des besoins réels avant de généraliser les contrats REST.
 
-Les contrats REST existants sont implémentés et décrits dans la documentation d'architecture.
-
-Évolutions à étudier :
-
-- Pagination des collections.
-- Filtres supplémentaires et combinaisons de filtres.
-- Tri configurable.
-- Extension de la recherche textuelle et filtres avancés.
 - Quels clients justifieraient à l’avenir un accès d’intégration à REST ? Aujourd’hui REST exige une session Web et les clés d’intégration sont réservées à MCP. [Sécurité](security.md)
 - Contrats supplémentaires pour les futures annotations, clips, imports et fonctions de gestion.
 
-Éviter d'introduire une infrastructure générique avant qu'un cas d'usage concret ne la nécessite.
+Pour les évolutions de la recherche au-delà des passages de transcription :
 
-### 5.2 Extensions de recherche
-
-La V1 FTS5 recherche les vidéos par leurs sources, publishers, tags directs et notes, avec indexation transactionnelle, reconstruction et pagination. Les décisions applicables sont décrites dans les documents 01 à 04.
-
-Restent à étudier :
-
-- Quelle représentation dérivée des transcriptions permettra la recherche de passages avec provenance et timestamps ?
-- Comment naviguer depuis un passage trouvé vers la vidéo, source et position concernées ?
 - Quels filtres avancés et tris configurables apporteraient un bénéfice concret ?
 - Faut-il proposer correction orthographique, expressions exactes ou recherche instantanée ?
 - Quels besoins justifieraient une segmentation linguistique supplémentaire, des alias ou une recherche sémantique ?
-- Quand et comment intégrer les futurs artefacts IA aux résultats ?
 
-## 6. MCP
+### 3.12 Import, restauration et intégrations
 
-Le catalogue de lecture et d’enrichissement, les permissions et la confirmation des clés d’écriture sont définis dans [MCP](mcp.md) et [Clés API](api-keys.md). Les questions ouvertes portent sur l’exploitation et les extensions du transport.
+- Quelle procédure guidée ou automatisée proposer pour restaurer l'ensemble des données sur une autre installation ? La [restauration manuelle à froid](../README.md#sauvegarde-à-froid-sous-docker) est déjà documentée.
+- Faut-il proposer un outil de migration ou d'import depuis d'autres applications ? Quels formats prendre en charge ?
+- Faut-il envisager une application desktop native, éventuellement avec Wails ?
+- Une extension navigateur facilitant l'ajout de vidéos serait-elle utile ?
+- Quelles intégrations externes mériteraient d'être développées ?
 
-- Quelle configuration HTTPS et reverse proxy documenter pour le déploiement homelab ?
-- Si des clients tronquent les transcriptions représentatives, faut-il agir sur leur
-  configuration, les plafonds ou un futur contrat de lecture de contenus longs ?
-- Quels besoins concrets justifieraient resources, opérations longues ou autres capacités
-  supplémentaires, sans les anticiper dans la V1 ?
+## 4. IA intégrée
 
-## 7. Intelligence artificielle
+Le développement est reporté indéfiniment. Ces réflexions sont conservées pour une
+éventuelle réévaluation. Les agents IA externes peuvent déjà consulter et enrichir
+Sillage via MCP.
 
-### 7.1 Intégration et fournisseurs
+### 4.1 Intégration et fournisseurs
 
 Questions ouvertes :
 
@@ -353,13 +452,13 @@ Questions ouvertes :
 - Comment gérer la configuration, les identifiants et les éventuelles limites d'utilisation ?
 - Quelle place donner aux traitements locaux ou hors ligne ?
 
-### 7.2 Résultats et provenance
+### 4.2 Résultats et provenance
 
 Fonctions candidates : résumés, suggestions de tags, chapitrage généré, questions/réponses, extraction d'informations et enrichissement des transcriptions.
 
 Questions ouvertes :
 
-- Quels résultats doivent être conservés ?
+- Quels résultats conserver et à quelle vidéo, source ou transcription les rattacher ?
 - Une entité `AIArtifact` est-elle justifiée, et sous quelle forme ?
 - Comment conserver les prompts, paramètres et modèles utilisés ?
 - Comment gérer le versionnement et la régénération ?
@@ -367,67 +466,11 @@ Questions ouvertes :
 - Comment faire valider les tags ou informations générés ?
 - Comment distinguer les données source des interprétations et corrections produites par une IA ?
 
-### 7.3 Recherche et traitement de contenus longs
+### 4.3 Recherche et traitement de contenus longs
 
 - Comment gérer les limites de contexte sur de longues transcriptions ?
 - Faut-il utiliser des embeddings, une recherche hybride ou d'autres mécanismes de récupération ?
 - Dans quels cas une base vectorielle serait-elle réellement nécessaire ?
 - Comment relier les réponses générées à des passages vérifiables, avec leurs sources et timestamps ?
 
-### 7.4 Reconnaissance vocale
-
-- Quel moteur STT envisager lorsqu'aucune transcription exploitable n'est disponible ?
-- Faut-il générer des transcriptions localement, via un service distant ou les deux ?
-- Comment représenter leur provenance, leurs langues et leurs éventuelles corrections ?
-- La diarisation doit-elle être envisagée comme une fonctionnalité distincte ?
-
-Aucun moteur STT ni modèle de diarisation n'est choisi.
-
-## 8. Produit et distribution
-
-### 8.1 Bibliothèque et organisation
-
-Évolutions à évaluer :
-
-- Collections et playlists.
-- Favoris.
-- États de visionnage et exploitation éventuelle de la progression dans la bibliothèque.
-- Vues sauvegardées.
-- Tri et classement avancés.
-- Relations supplémentaires entre vidéos, personnes et publishers.
-
-Le besoin réel doit guider la priorité de ces fonctionnalités.
-
-### 8.2 Import, export et portabilité
-
-Questions ouvertes :
-
-- Quels formats d'import et d'export proposer ?
-- Comment exporter les notes en conservant ou en adaptant les références propres à Sillage ?
-- Faut-il distinguer un export Markdown de consultation et une sauvegarde complète réimportable ?
-- Comment garantir la portabilité des notes, assets, clips et métadonnées ?
-- Quelle procédure guidée ou automatisée proposer pour restaurer l'ensemble des données sur une autre installation ? La [restauration manuelle à froid](../README.md#sauvegarde-à-froid-sous-docker) est déjà documentée.
-- Faut-il proposer un outil de migration ou d'import depuis d'autres applications ?
-
-### 8.3 Distribution et intégrations
-
-- Quels modes de packaging et d'installation privilégier ?
-- Faut-il envisager une application desktop native, éventuellement avec Wails ?
-- Une extension navigateur facilitant l'ajout de vidéos serait-elle utile ?
-- Quelles intégrations externes mériteraient d'être développées ?
-- Quelle politique de licences et de distribution adopter ?
-
-### 8.4 Identité du produit et utilisateurs
-
-Le propriétaire unique et la bibliothèque unique, la connexion locale autonome et
-la connexion OIDC conduisant à cette même identité sont implémentés.
-A1 + A2 sont définis dans [Sécurité](security.md), A3.1 dans [Configuration](configuration.md). A3.2 fournit OIDC, avec possibilité
-de désactiver le login Web local tout en conservant une récupération administrative.
-
-Restent ouverts :
-
-- Quel parcours d’association interactive proposer dans A3.3, lorsque l’autorité déclarative ne l’administre pas ?
-- Quels éléments de l'identité visuelle restent à stabiliser ?
-- Un besoin réel justifiera-t-il un jour plusieurs utilisateurs ou bibliothèques ?
-
-Aucune architecture multi-utilisateur n'est anticipée.
+- Si des artefacts IA sont un jour conservés, comment les intégrer aux résultats ?

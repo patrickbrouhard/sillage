@@ -36,7 +36,8 @@ Documents complémentaires :
 | Journalisation | `log/slog`, sortie standard, texte local ou JSON en Docker, rotation Docker | Acté et implémenté |
 | Recherche globale | SQLite FTS5, projection transactionnelle par vidéo | Acté et implémenté |
 | MCP | SDK Go officiel v1.8.0, Streamable HTTP stateless, consultation et enrichissement sur services partagés | Activation optionnelle avec clé Bearer obligatoire |
-| IA / STT | Fournisseurs et moteurs à choisir ; pas de dépendance du domaine à un fournisseur | Ouvert |
+| IA intégrée | Domaine indépendant des fournisseurs | Report indéfini |
+| Reconnaissance vocale (STT) | Aucun moteur choisi | Piste non planifiée |
 | Desktop | Éventuelle application Wails, sans engagement | Ouvert |
 | WAL, sauvegarde avancée, framework de migrations | À évaluer selon les besoins réels | Ouvert |
 
@@ -67,7 +68,7 @@ Principes en vigueur :
 
 L’authentification locale et OIDC protège les données REST par session et CSRF. Les clés API/MCP sont administrées depuis le Web ; l’exposition homelab reste séparée ; l’authentification seule ne protège pas un transport réseau en clair. Voir [Sécurité](security.md).
 
-### 2.3 MCP local et futures fonctions IA
+### 2.3 MCP et agents externes
 
 MCP appelle les **services applicatifs directement**, avec les mêmes instances que REST et sans requêtes HTTP vers la propre API du serveur :
 
@@ -81,8 +82,8 @@ Le SDK officiel `github.com/modelcontextprotocol/go-sdk` v1.8.0 est épinglé :
 il gère la révision récente du protocole et l’initialisation historique sans implémentation
 protocolaire propre à Sillage. Le transport Streamable HTTP stateless expose les lectures et écritures selon les permissions de la clé. Les trois versions prises en charge partagent les mêmes services applicatifs. Voir [MCP](mcp.md).
 
-Les fonctions IA et STT resteront derrière des abstractions ciblées : ni le domaine
-ni l’usage manuel ne doivent dépendre d’un fournisseur particulier.
+Les agents externes accèdent aux opérations autorisées par leur clé. Le domaine
+et l’usage manuel restent indépendants de tout fournisseur d’IA.
 Le déploiement homelab reste un cadrage distinct.
 
 ## 3. SQLite et modèle persistant
@@ -369,9 +370,9 @@ Les sauvegardes, restaurations et changements de chemins doivent préserver **si
 
 ## 11. Limites et décisions non prises
 
-La recherche globale FTS5 est décrite en section 3.7. Transcriptions avec passages/timestamps et futurs artefacts IA restent hors de son périmètre actuel. Une éventuelle recherche sémantique nécessite une décision distincte ; aucune base vectorielle n'est introduite.
+La recherche globale FTS5 est décrite en section 3.7. La recherche de passages dans les transcriptions relève de la V2. Une éventuelle recherche sémantique nécessite une décision distincte ; aucune base vectorielle n'est introduite.
 
-À reconsidérer uniquement lorsque le besoin est établi : WAL ; Goose ; import de `VideoSource` locale ; format et rétention des snapshots ; plusieurs qualités et audio seul ; règles de suppression/soft delete ; sauvegarde et restauration avancées ; jobs persistants ; recherche hybride ; multi-utilisateur ; desktop ; providers IA/STT ; sécurité homelab de l’ensemble du serveur. La liste et les questions détaillées vivent dans [Open questions](06-open-questions.md), pas dans un journal ajouté ici.
+À reconsidérer uniquement lorsque le besoin est établi : WAL ; Goose ; import de `VideoSource` locale ; format et rétention des snapshots ; plusieurs qualités et audio seul ; règles de suppression/soft delete ; sauvegarde et restauration avancées ; jobs persistants ; recherche hybride ; multi-utilisateur ; desktop ; STT ; sécurité homelab de l’ensemble du serveur. La liste et les questions détaillées vivent dans [Open questions](06-open-questions.md), pas dans un journal ajouté ici.
 
 Ne pas ajouter sans justification : ORM lourd, microservices, queue distribuée, Redis, PostgreSQL/MySQL, hiérarchie générique des sources, moteur de plugins, dump permanent des métadonnées brutes ni modèle SQL mot-à-mot des transcriptions.
 

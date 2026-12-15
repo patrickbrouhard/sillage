@@ -10,7 +10,7 @@ Documents complémentaires :
 - [Roadmap](05-roadmap.md), [questions ouvertes](06-open-questions.md) et [recette manuelle des lecteurs](07-local-playback-validation.md).
 - [Historique des arbitrages significatifs](history/sillage-decisions-octobre-2026.md).
 
-**Périmètre :** REST, services applicatifs, SQLite, `yt-dlp`, `ffmpeg`/`ffprobe`, stockage local, React, Docker et l’authentification Web locale et OIDC sont implémentés. MCP expose des lectures et des écritures par clé à permissions. L'IA intégrée, le STT et une application desktop restent des perspectives, pas des composants existants.
+**Périmètre :** REST, services applicatifs, SQLite, `yt-dlp`, `ffmpeg`/`ffprobe`, stockage local, React, Docker et l’authentification Web locale et OIDC sont implémentés. MCP expose des lectures et des écritures par clé à permissions. L’IA intégrée est reportée indéfiniment. Le STT et le desktop restent des pistes non planifiées.
 
 **Maintenance :** modifier les sections concernées lorsqu'un contrat évolue, sans ajouter de journal de développement. Les migrations SQL, les types et les routes du code font foi pour les détails d'implémentation ; corriger une divergence documentaire après vérification.
 
@@ -58,7 +58,7 @@ Il partage les services applicatifs REST, via des interfaces restreintes
 SDK officiel, DTO, validation des sorties et protections HTTP restent dans l’adapter
 et la composition. Les lots sont refusés avant tout service applicatif.
 Le transport Streamable HTTP stateless, ses limites et ses contrats sont définis dans
-[MCP](mcp.md). Les futurs providers IA/STT restent derrière leurs frontières propres.
+[MCP](mcp.md). Le cœur métier reste indépendant de tout fournisseur d’IA.
 
 ## 2. Services et transactions métier
 
@@ -325,7 +325,8 @@ Les limites chiffrées et exemples de payloads en vigueur sont également docume
 | --- | --- | --- |
 | `POST` | `/api/v1/videos` | Ajout synchrone ; `201` + `Location` si créé, `200` si déjà présent ; aucun refresh implicite |
 | `GET` | `/api/v1/videos` | `{"videos": [...]}` ; ordre `created_at DESC, id DESC` ; `tag_id` facultatif |
-| `GET` | `/api/v1/videos/{id}` | Vidéo, sources, tags et associations directes |
+| `GET` | `/api/v1/videos/{id}` | Vidéo, sources avec chapitrage, tags et associations directes |
+| `POST` | `/api/v1/videos/{video_id}/sources/{source_id}/chapters` | Actualisation explicite sans corps, conservation du dernier résultat en cas d’échec. [Contrat REST](../README.md#chapitres-dune-source) |
 | `GET` | `/api/v1/tags` | Catalogue complet, même inutilisé ; IDs croissants ; compteurs directs par type |
 | `PATCH` | `/api/v1/tags/{id}` | Renommage `{name}` ; `200 {id, name}`, `404 tag_not_found`, `409 tag_conflict` |
 | `DELETE` | `/api/v1/tags/{id}` | Suppression globale atomique ; `204` idempotent, entités conservées |

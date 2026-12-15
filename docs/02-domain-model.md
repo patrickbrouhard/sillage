@@ -501,13 +501,12 @@ Les tags **ne sont pas hérités** : taguer une personne ou un publisher ne tagu
 
 Fusion, alias, hiérarchie, catégories et couleurs sont des évolutions ouvertes, pas des opérations existantes.
 
-## 10. `AIArtifact` — concept futur, non implémenté
+## 10. IA intégrée — report indéfini
 
-Une sortie IA peut, si le besoin le justifie, être conservée comme artefact dérivé : résumé, chapitres, points clés, tags suggérés, transcription enrichie, etc.
-
-Aucun schéma `AIArtifact`, type de résultat, règle de provenance, modèle de régénération ni fournisseur n'est actuellement acté. Un éventuel artefact pourra être rattaché à une `Video` ou à une autre donnée pertinente après cadrage.
-
-**Invariant à préserver :** une production ou correction IA ne remplace pas silencieusement les données source. Les résultats générés et leur provenance doivent rester identifiables selon la politique future retenue. Voir [Open questions — IA](06-open-questions.md).
+Aucun modèle `AIArtifact` n’est défini. Les [réflexions sur les résultats et leur provenance](06-open-questions.md#42-résultats-et-provenance)
+restent disponibles. Un enrichissement ne doit jamais écraser silencieusement les données
+source. Les résultats générés et leur provenance doivent rester identifiables.
+Les [agents externes](mcp.md) utilisent déjà les opérations métier existantes.
 
 ## 11. Invariants transversaux
 
@@ -558,6 +557,6 @@ Ne pas introduire avant besoin concret :
 - permissions multi-utilisateur, organisations et relations de propriété ;
 - suppression globale de personnes ou publishers et propagation automatique de tags.
 
-Les raisons et questions encore ouvertes sont rassemblées dans [06-open-questions.md](06-open-questions.md), notamment les [clips vidéo durables](06-open-questions.md#34-clips-vidéo-durables). La planification appartient à [05-roadmap.md](05-roadmap.md). Les détails de transport des `MediaFile`, de récupération après interruption et de publication des captures restent dans [03-architecture.md](03-architecture.md).
+Les raisons et questions encore ouvertes sont rassemblées dans [06-open-questions.md](06-open-questions.md), notamment les [clips vidéo durables](06-open-questions.md#35-clips-vidéo-durables). La planification appartient à [05-roadmap.md](05-roadmap.md). Les détails de transport des `MediaFile`, de récupération après interruption et de publication des captures restent dans [03-architecture.md](03-architecture.md).
 
 **Règle de maintenance :** mettre à jour ici le concept ou l'invariant affecté lorsqu'une décision métier change. Ne pas ajouter de comptes rendus de réalisation ou de validation à la fin du document ; Git et les PR conservent ces traces. Avant de déclarer une nouvelle entité « implémentée », vérifier ses types et migrations effectifs.
