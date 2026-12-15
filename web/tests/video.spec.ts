@@ -60,7 +60,7 @@ test('ajout et doublon via Go/SQLite, fiche directe et historique navigateur', a
 })
 
 test('ouvre une carte au clavier puis sa fiche par URL directe', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/?sort=oldest')
   const card = page.getByRole('link', { name: 'Consulter : Comprendre SQLite et ses transactions' })
   await card.focus()
   await page.keyboard.press('Enter')
@@ -184,6 +184,7 @@ test('une acquisition quittée ne réaffiche pas un ancien résultat', async ({ 
 })
 
 test('une ancienne lecture ne remplace pas la fiche ouverte ensuite', async ({ page }) => {
+  await page.route('**/api/v1/library', route => route.continue({ url: route.request().url() + '?sort=oldest' }))
   let release: () => void = () => {}
   let completed: () => void = () => {}
   const gate = new Promise<void>((resolve) => { release = resolve })

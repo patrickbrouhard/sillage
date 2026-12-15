@@ -2,7 +2,7 @@ import { useLayoutEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 /** Présente les critères de la bibliothèque sans dupliquer leur état dans le panneau. */
-export function LibraryFilters({ active, children }: { active: boolean; children: ReactNode }) {
+export function LibraryFilters({ count, children }: { count: number; children: ReactNode }) {
   const id = useId()
   const trigger = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
@@ -21,25 +21,18 @@ export function LibraryFilters({ active, children }: { active: boolean; children
 
   useLayoutEffect(() => {
     if (!open) return
-    // Un défilement extérieur ferme la couche avant qu'elle ne quitte son ancrage.
-    const closeOnScroll = (event: Event) => {
-      if (event.target instanceof Node && panel.current?.contains(event.target)) return
-      const focused = panel.current?.contains(document.activeElement)
-      panel.current?.hidePopover()
-      if (focused) trigger.current?.focus({ preventScroll: true })
-    }
     window.addEventListener('resize', position)
-    window.addEventListener('scroll', closeOnScroll, true)
+    window.addEventListener('scroll', position, true)
     return () => {
       window.removeEventListener('resize', position)
-      window.removeEventListener('scroll', closeOnScroll, true)
+      window.removeEventListener('scroll', position, true)
     }
   }, [open])
 
   return <>
     <button ref={trigger} className="button library-filter-trigger" popoverTarget={id}
       aria-expanded={open} aria-controls={id} onClick={position}>
-      Filtres{active && <span className="filter-count">1</span>}
+      Filtres{count > 0 && <span className="filter-count">{count}</span>}
     </button>
     <div ref={panel} id={id} popover="auto" className="library-filter" role="region"
       aria-label="Filtrage de la bibliothèque"

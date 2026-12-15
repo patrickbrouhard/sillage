@@ -15,7 +15,7 @@ export function DeletionNotice() {
   useEffect(() => {
     if (!notice || notice.pending) return
     // Un succès complet ne doit pas réapparaître après un retour navigateur.
-    navigate(location.pathname + location.search, { replace: true, state: null })
+    navigate(location.pathname + location.search, { replace: true, state: { libraryRestoreKey: location.state?.libraryRestoreKey } })
     const timer = window.setTimeout(() => setNotice(null), 5_000)
     return () => window.clearTimeout(timer)
   }, [notice?.id, notice?.pending])
@@ -28,7 +28,7 @@ export function DeletionNotice() {
       const pending = await deleteVideo(notice.id) === 'pending'
       const next = { ...notice, pending }
       setNotice(next)
-      navigate(location.pathname + location.search, { replace: true, state: { videoDeletion: next } })
+      navigate(location.pathname + location.search, { replace: true, state: { ...location.state, videoDeletion: next } })
     } catch {
       setError('Nettoyage non confirmé. Vous pouvez réessayer ; la vidéo reste supprimée.')
     } finally { setBusy(false) }

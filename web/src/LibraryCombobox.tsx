@@ -1,13 +1,16 @@
 import { useEffect, useId, useState } from 'react'
-import type { Tag } from './api'
+
+type Option = { id: number; label: string; detail?: string }
 
 interface Props {
-  tags: Tag[]
+  label: string
+  placeholder: string
+  options: Option[]
   onSelect: (value: string) => void
 }
 
-/** Recherche un tag existant sans créer ni conserver une sélection distincte de l'URL. */
-export function LibraryTagFilter({ tags, onSelect }: Props) {
+/** Recherche une option existante sans créer ni conserver une sélection distincte de l'URL. */
+export function LibraryCombobox({ label, placeholder, options, onSelect }: Props) {
   const inputID = useId()
   const listID = useId()
   const [text, setText] = useState('')
@@ -15,8 +18,10 @@ export function LibraryTagFilter({ tags, onSelect }: Props) {
   const [selected, setSelected] = useState(-1)
   // Comme dans l'éditeur, le rapprochement local ne redéfinit pas l'identité des tags.
   const matchText = (value: string) => value.normalize('NFC').toLocaleLowerCase('fr')
-  const matches = tags.filter(tag => matchText(tag.name).includes(matchText(text.trim())))
-    .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+  const pattern = matchText(text.trim())
+  const matches = options.filter(option => matchText(option.label).includes(pattern) ||
+    option.detail?.includes(text.trim()))
+    .sort((a, b) => a.label.localeCompare(b.label, 'fr'))
   const open = expanded && matches.length > 0
 
   useEffect(() => {
@@ -26,18 +31,17 @@ export function LibraryTagFilter({ tags, onSelect }: Props) {
   }, [open, selected, listID])
 
   /** Applique uniquement un choix existant ; la saisie demeure une recherche temporaire. */
-  function choose(tag: Tag) {
-    onSelect(String(tag.id))
+  function choose(option: Option) {
+    onSelect(String(option.id))
     setText('')
     setSelected(-1)
     setExpanded(false)
   }
 
   return <div className="library-tag-filter">
-    <label htmlFor={inputID}>Filtrer par tag</label>
-    <input id={inputID} role="combobox" autoComplete="off" placeholder="Rechercher un tag…"
+    <label htmlFor={inputID}>{label}</label>
+    <input id={inputID} role="combobox" autoComplete="off" placeholder={placeholder}
       aria-autocomplete="list" aria-expanded={open} aria-controls={listID}
-      aria-describedby={`${inputID}-help`}
       aria-activedescendant={open && selected >= 0 && matches[selected] ? `${listID}-${selected}` : undefined}
       value={text}
       onChange={event => { setText(event.target.value); setSelected(-1); setExpanded(true) }}
@@ -62,13 +66,12 @@ export function LibraryTagFilter({ tags, onSelect }: Props) {
             : open && value >= 0 ? Math.max(0, value - 1) : matches.length - 1)
         }
       }} />
-    <p id={`${inputID}-help`} className="muted">Choisissez un tag existant avec les flèches et Entrée, ou par clic.</p>
-    {open && <ul id={listID} role="listbox" aria-label="Propositions de tags" className="tag-options">
-      {matches.map((tag, index) => <li key={tag.id} id={`${listID}-${index}`}
+    {open && <ul id={listID} role="listbox" aria-label={label} className="tag-options">
+      {matches.map((option, index) => <li key={option.id} id={`${listID}-${index}`}
         role="option" aria-selected={index === selected}
         onPointerDown={event => event.preventDefault()}
-        onClick={() => choose(tag)}>{tag.name}</li>)}
+        onClick={() => choose(option)}>{option.label}{option.detail && <small>{option.detail}</small>}</li>)}
     </ul>}
-    {expanded && text.trim() && matches.length === 0 && <p className="muted">Aucun tag correspondant.</p>}
+    {expanded && text.trim() && matches.length === 0 && <p className="muted">Aucun résultat.</p>}
   </div>
 }

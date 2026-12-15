@@ -1,5 +1,5 @@
 import { selectTheme } from './navigationHelpers'
-import { expect, test } from './fixtures'
+import { libraryPage, expect, test } from './fixtures'
 import type { Page } from '@playwright/test'
 import { findTranscriptMatches, highlightTranscript } from '../src/transcriptSearch'
 import { groupTranscript } from '../src/transcriptPresentation'
@@ -131,7 +131,7 @@ test('changer de vidéo et de source par navigation interne réinitialise la rec
     id: 43, created_at: '2026-10-13', tags: [], person_ids: [],
     sources: [{ id: 53, provider: 'youtube', external_id: 'bcdefghijkl', title: 'Autre vidéo' }],
   }
-  await page.route('**/api/v1/videos', route => route.fulfill({ json: { videos: [other] } }))
+  await page.route('**/api/v1/library', route => route.fulfill({ json: libraryPage([other]) }))
   await page.route('**/api/v1/videos/43', route => route.fulfill({ json: other }))
   await page.route('**/api/v1/videos/43/note', route => route.fulfill({
     status: 404, json: { error: { code: 'note_not_found' } },

@@ -1,16 +1,16 @@
-import { expect, test } from './fixtures'
+import { libraryPage, expect, test } from './fixtures'
 
 test('le panneau natif conserve le filtre immédiat, le focus et les paramètres voisins', async ({ page }) => {
   let calls = 0
   await page.route('**/api/v1/tags', route => route.fulfill({ json: { tags: [{ id: 7, name: 'SQLite' }] } }))
-  await page.route('**/api/v1/videos*', route => {
+  await page.route('**/api/v1/library*', route => {
     calls++
-    return route.fulfill({ json: { videos: [] } })
+    return route.fulfill({ json: libraryPage([]) })
   })
   await page.goto('/?other=kept')
   await expect(page.getByRole('status')).toHaveText('0 vidéo')
   const trigger = page.getByRole('button', { name: /^Filtres/ })
-  const select = page.getByLabel('Filtrer par tag')
+  const select = page.getByRole('combobox', { name: 'Filtrer par tag' })
   const panel = page.getByRole('region', { name: 'Filtrage de la bibliothèque' })
   await expect(trigger).toHaveText('Filtres')
   await trigger.click()
@@ -25,8 +25,9 @@ test('le panneau natif conserve le filtre immédiat, le focus et les paramètres
   await trigger.click()
   await expect(select).toBeFocused()
   await select.press('Tab')
-  await expect(page.getByRole('link', { name: 'Ajouter une vidéo', exact: true })).toBeFocused()
-  await page.keyboard.press('Escape')
+  await expect(page.getByRole('combobox', { name: 'Filtrer par compte de publication' })).toBeFocused()
+  await trigger.click()
+  await expect(panel).not.toBeVisible()
   await trigger.click()
   await select.fill('sQL')
   await select.press('ArrowDown')
@@ -57,16 +58,17 @@ test('le panneau natif conserve le filtre immédiat, le focus et les paramètres
   await expect(page.getByRole('dialog')).toBeVisible()
 })
 
-test('le retrait reste disponible sans compteur ni catalogue et compte un seul critère', async ({ page }) => {
+test('les filtres restent utilisables malgré l’erreur indépendante des catalogues', async ({ page }) => {
   await page.route('**/api/v1/tags', route => route.fulfill({ status: 500, json: { error: { code: 'internal_error' } } }))
+  await page.route('**/api/v1/publishers', route => route.fulfill({ status: 500 }))
   await page.goto('/?tag_id=7&tag_id=8&other=kept')
-  await expect(page.getByRole('alert')).toContainText('Un seul filtre')
-  await expect(page.locator('.filter-count')).toHaveText('1')
+  await expect(page.locator('.filter-count')).toHaveText('2')
   await page.getByRole('button', { name: /^Filtres/ }).click()
-  await expect(page.getByRole('region')).toContainText('indépendante du catalogue')
+  await expect(page.getByRole('button', { name: 'Réessayer les tags' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Réessayer les comptes de publication' })).toBeVisible()
   await page.getByRole('button', { name: /^Filtres/ }).click()
-  await page.getByRole('button', { name: /Retirer le filtre de tag/ }).click()
-  await expect(page).toHaveURL('/?other=kept')
+  await page.getByRole('button', { name: /Retirer le filtre de tag/ }).first().click()
+  await expect(page).toHaveURL('/?tag_id=8&other=kept')
   await page.goto('/?tag_id=999999999')
   await expect(page.locator('.active-filter')).toContainText('999999999')
   await page.getByRole('searchbox').fill('SQLite')
@@ -79,11 +81,11 @@ for (const theme of ['light', 'dark'] as const) {
   test('composition compacte et sans débordement en thème ' + theme, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme })
     await page.route('**/api/v1/tags', route => route.fulfill({ json: { tags: [{ id: 7, name: 'Tag très long '.repeat(15) }] } }))
-    await page.route('**/api/v1/videos*', route => route.fulfill({ json: { videos: [{
+    await page.route('**/api/v1/library*', route => route.fulfill({ json: libraryPage([{
       id: 42, created_at: '2026-10-10T12:00:00Z', person_ids: [],
       tags: Array.from({ length: 12 }, (_, id) => ({ id, name: 'Tag très long '.repeat(8) })),
       sources: [{ id: 1, provider: 'youtube', title: 'Titre intégral '.repeat(20), publisher: null, duration_ms: 0, thumbnail_url: null }],
-    }] } }))
+    }]) }))
     await page.goto('/?tag_id=7')
     await expect(page.locator('.video-card')).toHaveCount(1)
     for (const width of [320, 359, 360, 375, 599, 600, 601, 768, 1024, 1199, 1200, 1201, 1440]) {
@@ -133,11 +135,11 @@ for (const theme of ['light', 'dark'] as const) {
       contentType: 'image/svg+xml',
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="640" height="360" fill="#fff"/><path d="M0 360L320 0L640 360Z" fill="#294b7d"/></svg>',
     }))
-    await page.route('**/api/v1/videos*', route => route.fulfill({ json: { videos: Array.from({ length: 4 }, (_, id) => ({
-      id, created_at: '2026-10-10T12:00:00Z', person_ids: [],
+    await page.route('**/api/v1/library*', route => route.fulfill({ json: libraryPage(Array.from({ length: 4 }, (_, id) => ({
+      id, created_at: '2026-10-10T12:00:00Z', has_media: id < 2, has_transcript: id % 2 === 0, has_note: id === 0,
       tags: id === 3 ? [] : [{ id: 7, name: 'SQLite' }, { id: 8, name: 'Architecture' }],
       sources: [{ id, provider: 'youtube', title: ['Comprendre SQLite et ses transactions', 'Concevoir une application durable', 'Du code aux connaissances', 'Une vidéo sans tag'][id], publisher: { id: 1, name: 'Les ateliers du code' }, duration_ms: 125000, thumbnail_url: id % 2 ? null : 'https://images.example.test/thumbnail.svg' }],
-    })) } }))
+    }))) }))
     await page.goto('/')
     await expect(page.locator('.video-card')).toHaveCount(4)
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -183,9 +185,9 @@ test('le footer est absent sur toutes les coques', async ({ page }) => {
 test('le filtre se retire pendant une réponse retardée sans attendre le compteur', async ({ page }) => {
   let release: () => void = () => {}
   const gate = new Promise<void>(resolve => { release = resolve })
-  await page.route('**/api/v1/videos?tag_id=7', async route => {
+  await page.route('**/api/v1/library?tag_id=7', async route => {
     await gate
-    await route.fulfill({ json: { videos: [] } })
+    await route.fulfill({ json: libraryPage([]) })
   })
   await page.goto('/?tag_id=7&other=kept')
   await expect(page.getByRole('status')).toContainText('Chargement')
@@ -204,9 +206,9 @@ test('autocomplétion de filtrage : catalogue long, recherche locale, clavier et
   let reads = 0
   let writes = 0
   page.on('request', request => { if (request.method() !== 'GET') writes++ })
-  await page.route('**/api/v1/videos*', route => {
+  await page.route('**/api/v1/library*', route => {
     reads++
-    return route.fulfill({ json: { videos: [] } })
+    return route.fulfill({ json: libraryPage([]) })
   })
   await page.goto('/?tag_id=999&other=kept')
   await expect(page.getByRole('status')).toHaveText('0 vidéo')
@@ -214,29 +216,29 @@ test('autocomplétion de filtrage : catalogue long, recherche locale, clavier et
   const input = page.getByRole('combobox', { name: 'Filtrer par tag' })
   await trigger.click()
   await expect(input).toBeFocused()
-  await expect(page.getByRole('option')).toHaveCount(62)
+  await expect(page.getByRole('listbox', { name: 'Filtrer par tag' }).getByRole('option')).toHaveCount(62)
   await input.press('ArrowUp')
   const last = page.getByRole('option', { name: 'Tag 60', exact: true })
   await expect(last).toHaveAttribute('aria-selected', 'true')
   await expect(last).toBeInViewport()
   await expect(trigger).toHaveAttribute('aria-expanded', 'true')
   await input.fill('aGeNt')
-  await expect(page.getByRole('option')).toHaveCount(2)
+  await expect(page.getByRole('listbox', { name: 'Filtrer par tag' }).getByRole('option')).toHaveCount(2)
   await input.press('ArrowDown')
   await input.press('ArrowDown')
   await input.press('ArrowUp')
   await expect(page.getByRole('option', { name: 'Agents IA', exact: true })).toHaveAttribute('aria-selected', 'true')
   expect(reads).toBe(1)
   await input.press('Enter')
-  await expect(page).toHaveURL('/?tag_id=70&other=kept')
+  await expect(page).toHaveURL('/?tag_id=999&other=kept&tag_id=70')
   await expect(input).toBeFocused()
   await expect(input).toHaveValue('')
-  await expect(page.locator('.active-filter')).toContainText('Agents IA')
+  await expect(page.locator('.active-filter').last()).toContainText('Agents IA')
   await input.fill('Tag totalement absent')
   await input.press('Enter')
-  await expect(page.getByText('Aucun tag correspondant.')).toBeVisible()
-  await expect(page).toHaveURL('/?tag_id=70&other=kept')
-  await expect(page.getByRole('option')).toHaveCount(0)
+  await expect(page.getByText('Aucun résultat.')).toBeVisible()
+  await expect(page).toHaveURL('/?tag_id=999&other=kept&tag_id=70')
+  await expect(page.getByRole('listbox', { name: 'Filtrer par tag' })).toHaveCount(0)
   expect(writes).toBe(0)
   await input.press('Escape')
   await expect(trigger).toHaveAttribute('aria-expanded', 'false')
@@ -246,11 +248,11 @@ test('autocomplétion de filtrage : catalogue long, recherche locale, clavier et
 for (const width of [375, 1440]) {
   test('liens indépendants de carte et de tags, souris, clavier et nouvel onglet à ' + width + ' px', async ({ page, context }) => {
     await page.setViewportSize({ width, height: 900 })
-    await page.route(/\/api\/v1\/videos(\?.*)?$/, route => route.fulfill({ json: { videos: [{
+    await page.route(/\/api\/v1\/library(\?.*)?$/, route => route.fulfill({ json: libraryPage([{
       id: 42, created_at: '2026-10-10T12:00:00Z', person_ids: [],
       tags: [{ id: 7, name: 'Agents' }, { id: 8, name: 'SQLite' }],
       sources: [{ id: 1, provider: 'youtube', title: 'Vidéo de finition', publisher: null, duration_ms: 0, thumbnail_url: null }],
-    }] } }))
+    }]) }))
     await page.goto('/?tag_id=8')
     const card = page.locator('.video-card')
     const detail = card.getByRole('link', { name: 'Consulter : Vidéo de finition' })

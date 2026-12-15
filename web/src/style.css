@@ -973,3 +973,17 @@ html:has(.images-selector:modal, .image-viewer:modal) { overflow: hidden; scroll
 .chapters-insert-all { display: flex; align-items: center; gap: .5rem; text-align: left; }
 .chapters-insert-all svg { flex: none; }
 .player-chapters [aria-disabled="true"] { opacity: .65; cursor: default; }
+
+.library-sort { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.library-sort select, .library-presence select {
+  max-width: 100%; min-height: 34px; padding: 3px 6px; font: inherit;
+  color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+}
+.library-presence { display: grid; gap: 6px; }
+.library-presence label { display: grid; grid-template-columns: minmax(0, 1fr) 88px; align-items: center; gap: 8px; }
+.library-tag-filter .tag-options small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.library-pages { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin-block: 20px; }
+.video-card .publisher a { position: relative; z-index: 2; color: inherit; text-underline-offset: 3px; }
+.video-card .publisher a:hover { color: var(--text); }
+.card-indicators { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; list-style: none; color: var(--muted); }
+.card-indicators li { display: flex; position: relative; z-index: 2; }

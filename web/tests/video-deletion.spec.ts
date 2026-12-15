@@ -1,5 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test'
-import { test, expect } from './fixtures'
+import { test, expect, libraryPage } from './fixtures'
 
 /** Chaque scénario possède sa vidéo afin de ne pas supprimer les fixtures partagées. */
 async function openVideo(page: Page, request: APIRequestContext, external: string) {
@@ -236,4 +236,27 @@ test('un refus après une réponse perdue ne relance pas l’autosauvegarde', as
   expect(writes).toBe(0)
   await page.getByRole('button', { name: 'Vérifier et réessayer' }).click()
   await expect(page).toHaveURL('/')
+})
+
+test('suppression depuis une carte conserve les critères et corrige une dernière page vide', async ({ page, request }) => {
+  const video = await openVideo(page, request, 'trdelvidLibraryV2')
+  let deleted = false
+  await page.route('**/api/v1/videos/' + video.id, async route => {
+    if (route.request().method() !== 'DELETE') return route.continue()
+    const result = await route.fetch()
+    deleted = result.status() === 204
+    return route.fulfill({ response: result })
+  })
+  await page.route('**/api/v1/library*', async route => {
+    const number = Number(new URL(route.request().url()).searchParams.get('page') ?? 1)
+    await route.fulfill({ json: libraryPage(deleted ? [] : [video], number, deleted ? 24 : 25) })
+  })
+  await page.goto('/?has_note=true&sort=oldest&page=2')
+  await page.locator('.video-card .card-link').click()
+  await expect(page).toHaveURL('/videos/' + video.id)
+  await confirmDialog(page)
+  await page.getByRole('button', { name: 'Supprimer définitivement', exact: true }).click()
+  await expect(page).toHaveURL('/?has_note=true&sort=oldest')
+  await expect(page.getByRole('status').filter({ hasText: 'Vidéo supprimée définitivement.' })).toBeVisible()
+  expect((await request.get('/api/v1/videos/' + video.id)).status()).toBe(404)
 })
