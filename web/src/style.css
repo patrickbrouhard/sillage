@@ -946,7 +946,29 @@ html:has(.images-selector:modal, .image-viewer:modal) { overflow: hidden; scroll
 /* La commande destructive reste séparée des métadonnées et lisible dans les deux thèmes. */
 .video-deletion { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 .video-delete-dialog { max-width: min(36rem, calc(100vw - 2rem)); }
-.deletion-notice { margin-block: 1rem; }
+/* Le message flotte hors du flux que la bibliothèque repositionne. */
+.library-main { --deletion-notice-height: min(16rem, 55dvh); --deletion-notice-bottom: max(12px, env(safe-area-inset-bottom)); }
+.deletion-notice {
+  position: fixed;
+  z-index: 4;
+  inset-inline-end: 12px;
+  inset-block-end: var(--deletion-notice-bottom);
+  inline-size: max-content;
+  max-inline-size: min(26rem, calc(100% - 24px));
+  max-block-size: var(--deletion-notice-height);
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 4px 20px #0003;
+}
+.deletion-notice p { margin: 0; }
+.deletion-notice .button, .deletion-notice [role="alert"] { margin-block-start: 8px; }
+.deletion-notice [role="alert"] { color: var(--error); }
+.deletion-notice [aria-disabled="true"] { opacity: .55; cursor: wait; }
+.library-deletion-clearance { block-size: calc(var(--deletion-notice-height) + var(--deletion-notice-bottom)); }
 
 .player-chapters {
   display: flex;

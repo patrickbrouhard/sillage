@@ -22,6 +22,7 @@ export function DeletionNotice() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const visit = useRef<Visit | null>(null)
+  const retryButton = useRef<HTMLButtonElement>(null)
 
   useLayoutEffect(() => {
     function leave() {
@@ -63,6 +64,10 @@ export function DeletionNotice() {
     const { videoDeletion: _, ...next } = receipt
     // Consommer le message sans changer l'URL, la clé ni le contexte de repositionnement.
     history.replaceState({ ...history.state, usr: { ...next, libraryDeletionEntry: current.entry } }, '')
+    // Si l'action qui disparaît avait le focus, le rendre à la grille sans la déplacer.
+    if (retryButton.current && document.activeElement === retryButton.current) {
+      document.getElementById('main')?.focus({ preventScroll: true })
+    }
     setFlash({ entry: current.entry })
   }
 
@@ -101,7 +106,7 @@ export function DeletionNotice() {
     <p role="status">{pending
       ? 'Vidéo supprimée. Le nettoyage des fichiers reste à terminer ; il sera aussi retenté au démarrage du serveur.'
       : 'Vidéo supprimée définitivement.'}</p>
-    {pending && <button className="button" disabled={busy} onClick={() => void retry(deletion.id)}>
+    {pending && <button ref={retryButton} className="button" aria-disabled={busy} onClick={() => void retry(deletion.id)}>
       {busy ? 'Nettoyage en cours…' : 'Réessayer le nettoyage'}
     </button>}
     {error && <p role="alert">{error}</p>}

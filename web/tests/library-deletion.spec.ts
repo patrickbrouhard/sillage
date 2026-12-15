@@ -178,3 +178,37 @@ test('deux entrées de purge conservent chacune leur notification', async ({ pag
   await expect(page).toHaveURL('/?has_note=true&page=2')
   await expect(retry).toBeEnabled()
 })
+
+test.describe('C2 · commandes avec une notification persistante', () => {
+  test.use({ hasTouch: true })
+
+  test('les filtres et la pagination restent utilisables au toucher à faible hauteur', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 420 })
+    await deletionEntry(page, true)
+    const card = {
+      id: 43, tags: [], has_media: false, has_note: true, has_transcript: false,
+      sources: [{ id: 43, title: 'Une vidéo à consulter', publisher: null, provider: 'youtube' }],
+    }
+    await page.route('**/api/v1/library*', route => route.fulfill({ json: libraryPage(
+      Array.from({ length: 4 }, (_, i) => ({ ...card, id: card.id + i })),
+      Number(new URL(route.request().url()).searchParams.get('page') ?? 1), 30,
+    ) }))
+    await page.goto('/?has_note=true')
+    const notice = page.getByRole('complementary', { name: 'Résultat de suppression' })
+    const filters = page.getByRole('button', { name: /^Filtres/ })
+    await filters.tap()
+    await expect(page.getByRole('region', { name: 'Filtrage de la bibliothèque' })).toBeVisible()
+    await filters.tap()
+    await expect(page.getByRole('region', { name: 'Filtrage de la bibliothèque' })).toHaveCount(0)
+    await expect(notice.getByRole('button', { name: 'Réessayer le nettoyage' })).toBeInViewport()
+    const next = page.getByRole('link', { name: 'Suivante' })
+    await next.waitFor()
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+    await expect(next).toBeInViewport()
+    const nextBox = (await next.boundingBox())!
+    expect(nextBox.y + nextBox.height).toBeLessThan((await notice.boundingBox())!.y)
+    await next.tap()
+    await expect(page).toHaveURL('/?has_note=true&page=2')
+    await expect(notice).toHaveCount(0)
+  })
+})

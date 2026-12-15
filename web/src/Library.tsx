@@ -271,6 +271,10 @@ export function Library({ actionsHost }: { actionsHost: HTMLDivElement | null })
           {page.has_more && <Link className="button" to={pageURL(page.page + 1)} rel="next">Suivante</Link>}
         </nav>}
       </>}
+      {/* Le dégagement reste attaché à l'entrée, y compris après expiration du message. */}
+      {page?.items.length && (deletion?.libraryDeletionEntry || deletion?.videoDeletion)
+        ? <div className="library-deletion-clearance" aria-hidden="true" />
+        : null}
     </>
   )
 }

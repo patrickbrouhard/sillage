@@ -382,3 +382,110 @@ for (const outcome of ['avant', '204', '202', '500', 'départ', 'chargement'] as
     }
   })
 }
+
+for (const scenario of [
+  { width: 1440, height: 900, theme: 'light', status: 204, keep: true },
+  { width: 375, height: 800, theme: 'dark', status: 202, keep: false },
+  { width: 320, height: 420, theme: 'light', status: 202, keep: true },
+  { width: 1440, height: 720, theme: 'dark', status: 202, keep: false },
+  { width: 375, height: 800, theme: 'light', status: 204, keep: true },
+  { width: 320, height: 420, theme: 'dark', status: 204, keep: false },
+] as const) {
+  const name = scenario.width + '-' + scenario.theme + '-' + scenario.status
+  test('C2 · notification et repère après un retour profond : ' + name, async ({ page, request }) => {
+    await page.setViewportSize({ width: scenario.width, height: scenario.height })
+    await page.emulateMedia({ colorScheme: scenario.theme })
+    const video = await openVideo(page, request, 'c2-notice-' + name + '-' + test.info().retry)
+    const cards = Array.from({ length: 24 }, (_, i) => ({ ...video, id: i === 17 ? video.id : 1_000_000 + i }))
+    // À 1440 px, la carte 17 est en cinquième rangée. Sur mobile, elle est bien après le premier écran.
+    const anchorIndex = scenario.width === 1440 ? 16 : scenario.keep ? 16 : 17
+    const anchor = page.locator('#library-video-' + cards[anchorIndex].id)
+    const grid = deletionBarrier()
+    const retryGate = deletionBarrier()
+    const failure = deletionBarrier()
+    let deletes = 0
+    await page.route('**/api/v1/library*', async route => {
+      if (deletes) await grid.wait
+      const items = deletes
+        ? cards.filter((_, i) => i !== 17 && (scenario.keep || i !== anchorIndex))
+        : cards
+      await route.fulfill({ json: libraryPage(items) })
+    })
+    await page.route('**/api/v1/videos/' + video.id, async route => {
+      if (route.request().method() !== 'DELETE') return route.continue()
+      deletes++
+      if (deletes === 1) return route.fulfill({ status: scenario.status,
+        ...(scenario.status === 202 ? { json: { status: 'purge_pending' } } : {}),
+      })
+      if (deletes === 2) {
+        await failure.wait
+        return route.fulfill({ status: 500 })
+      }
+      await retryGate.wait
+      await route.fulfill({ status: 204 })
+    })
+    await page.goto('/?has_note=true&sort=oldest')
+    // Garder le lien de la vidéo à supprimer dans le viewport sans déplacer le repère au clic.
+    await anchor.evaluate((element, offset) => scrollTo(0, scrollY + element.getBoundingClientRect().top + offset),
+      scenario.height === 420 ? 140 : 18)
+    const y = await page.evaluate(() => scrollY)
+    const top = await anchor.evaluate(element => Math.round(element.getBoundingClientRect().top))
+    expect(y).toBeGreaterThan(scenario.height)
+    const link = page.locator('#library-video-' + video.id + ' .card-link')
+    await expect(link).toBeInViewport()
+    await link.click()
+    await confirmDialog(page)
+    const time = new Date('2026-03-15T12:00:00Z')
+    await page.clock.install({ time })
+    await page.clock.pauseAt(new Date(time.getTime() + 1_000))
+    await page.getByRole('button', { name: 'Supprimer définitivement', exact: true }).click()
+    const notice = page.getByRole('complementary', { name: 'Résultat de suppression' })
+    await expect(notice).toBeVisible()
+    await expect(page.getByText('Chargement de la bibliothèque…')).toBeVisible()
+    grid.release()
+    await expect(page.locator('.video-grid article')).toHaveCount(scenario.keep || anchorIndex === 17 ? 23 : 22)
+    if (scenario.keep) {
+      await expect.poll(() => anchor.evaluate(element => Math.round(element.getBoundingClientRect().top))).toBe(top)
+    } else {
+      await expect(anchor).toHaveCount(0)
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(y)
+    }
+    const restored = await page.evaluate(() => scrollY)
+    await expect(notice.getByRole('status')).toBeInViewport({ ratio: 0.9 })
+    const retryButton = notice.getByRole('button', { name: 'Réessayer le nettoyage', exact: true })
+    if (scenario.status === 202) await expect(retryButton).toBeInViewport({ ratio: 0.9 })
+    if (scenario.status === 202) {
+      await page.reload()
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(restored)
+      await expect(retryButton).toBeInViewport({ ratio: 0.9 })
+    }
+    console.log(JSON.stringify({ scenario: name, y, top, restored, notice: await notice.boundingBox() }))
+    await page.screenshot({ path: 'test-results/library-c1-c2/notification-' + name + '.png' })
+    if (scenario.status === 202) {
+      await retryButton.focus()
+      await retryButton.press('Enter')
+      await expect(notice.getByRole('button', { name: 'Nettoyage en cours…' })).toBeFocused()
+      failure.release()
+      await expect(notice.getByRole('alert')).toBeInViewport({ ratio: 0.9 })
+      await expect(retryButton).toBeFocused()
+      expect(await page.evaluate(() => scrollY)).toBe(restored)
+      if (scenario.width === 320) {
+        await page.screenshot({ path: 'test-results/library-c1-c2/notification-320-light-erreur.png' })
+      }
+      await retryButton.press('Enter')
+      retryGate.release()
+      await expect(notice.getByRole('status')).toHaveText('Vidéo supprimée définitivement.')
+      await expect(page.locator('main')).toBeFocused()
+      await expect(retryButton).toHaveCount(0)
+      await expect(notice.getByRole('status')).toBeInViewport({ ratio: 0.9 })
+    }
+    expect(await page.evaluate(() => scrollY)).toBe(restored)
+    const focusBeforeExpiry = await page.evaluateHandle(() => document.activeElement)
+    await page.clock.fastForward(4_999)
+    await expect(notice.getByRole('status')).toBeInViewport({ ratio: 0.9 })
+    await page.clock.fastForward(2)
+    await expect(notice).toHaveCount(0)
+    expect(await page.evaluate(() => scrollY)).toBe(restored)
+    expect(await page.evaluate(element => document.activeElement === element, focusBeforeExpiry)).toBe(true)
+  })
+}
