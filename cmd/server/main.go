@@ -26,6 +26,7 @@ import (
 	"github.com/patrickbrouhard/sillage/internal/auth"
 	"github.com/patrickbrouhard/sillage/internal/deletion"
 	api "github.com/patrickbrouhard/sillage/internal/http"
+	"github.com/patrickbrouhard/sillage/internal/library"
 	"github.com/patrickbrouhard/sillage/internal/logging"
 	"github.com/patrickbrouhard/sillage/internal/media"
 	"github.com/patrickbrouhard/sillage/internal/note"
@@ -281,6 +282,7 @@ func run(ctx context.Context, cfg config) (result error) {
 	tags := video.NewTagService(sqlite.NewTagRepository(db))
 	notes := note.NewService(sqlite.NewNoteRepository(db))
 	searches := search.NewService(sqlite.NewSearchRepository(db))
+	browse := library.NewService(sqlite.NewLibraryRepository(db))
 	var handler http.Handler = api.NewRouter(
 		downloads,
 		video.NewPublisherService(sqlite.NewPublisherRepository(db), provider),
@@ -295,6 +297,7 @@ func run(ctx context.Context, cfg config) (result error) {
 	handler = api.WithDeletion(handler, deletions)
 	handler = api.WithChapters(handler, video.NewChapterService(videos, provider, activity), cfg.postTimeout)
 	handler = api.WithSearch(handler, searches)
+	handler = api.WithLibrary(handler, browse)
 	handler = api.WithPlayback(handler, playback.NewService(sqlite.NewPlaybackRepository(db)))
 	var transport http.Handler
 	if cfg.mcpEnabled {
