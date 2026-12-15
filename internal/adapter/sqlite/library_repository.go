@@ -125,6 +125,12 @@ func libraryOrder(sort library.Sort) (join, sortValue, ordering string) {
 
 // Browse lit le total, les indicateurs et les relations sous une transaction différée.
 func (r *LibraryRepository) Browse(ctx context.Context, q library.Query) (library.Page, error) {
+	predicate, args := libraryPredicate(q)
+	return r.browse(ctx, q, predicate, args)
+}
+
+// browse applique le même prédicat au total et à la sélection des vidéos.
+func (r *LibraryRepository) browse(ctx context.Context, q library.Query, predicate string, args []any) (library.Page, error) {
 	page := library.Page{Items: make([]library.Item, 0, library.PageSize), Number: q.Page}
 	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
@@ -132,7 +138,6 @@ func (r *LibraryRepository) Browse(ctx context.Context, q library.Query) (librar
 	}
 	defer tx.Rollback()
 
-	predicate, args := libraryPredicate(q)
 	if err := tx.QueryRowContext(ctx, `
 		SELECT COUNT(*)
 		FROM videos v
