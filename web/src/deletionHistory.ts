@@ -1,7 +1,9 @@
 import type { Location } from 'react-router'
 
-interface DeletionState {
+/** État propre à la suppression sur une entrée de bibliothèque. */
+export interface DeletionState {
   libraryDeletionEntry?: string
+  libraryDeletionPreviousKey?: string
   libraryRestoreKey?: string
   videoDeletion?: { id: number; pending: boolean }
 }

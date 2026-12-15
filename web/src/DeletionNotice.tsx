@@ -2,6 +2,15 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { deleteVideo } from './deletionApi'
 import { libraryDeletionState } from './deletionHistory'
+import type { DeletionState } from './deletionHistory'
+
+type Visit = { key: string; entry: string; retrying: boolean }
+
+/** Un remplacement explicite de page conserve la visite et son opération. */
+function continuesVisit(visit: Visit, key: string, state: DeletionState | undefined) {
+  return visit.entry === (state?.libraryDeletionEntry ?? key) &&
+    (visit.key === key || visit.key === state?.libraryDeletionPreviousKey)
+}
 
 /** Affiche le résultat au retour et attache chaque réessai à sa visite et à sa vidéo. */
 export function DeletionNotice() {
@@ -12,38 +21,53 @@ export function DeletionNotice() {
   const [flash, setFlash] = useState<{ entry: string }>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const retrying = useRef<AbortController | null>(null)
+  const visit = useRef<Visit | null>(null)
 
   useLayoutEffect(() => {
+    function leave() {
+      // Un aller-retour invalide la visite même si le navigateur réutilise la clé.
+      visit.current = null
+      setBusy(false)
+      setError('')
+      setFlash(undefined)
+    }
+    window.addEventListener('popstate', leave, true)
+    return () => {
+      window.removeEventListener('popstate', leave, true)
+      visit.current = null
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    if (visit.current && continuesVisit(visit.current, location.key, state)) {
+      visit.current.key = location.key
+      return
+    }
+    visit.current = { key: location.key, entry, retrying: false }
     setBusy(false)
     setError('')
-    function cancel() {
-      retrying.current?.abort()
-      retrying.current = null
-    }
-    // Un aller-retour natif invalide aussi un réessai si la clé réapparaît.
-    window.addEventListener('popstate', cancel)
-    return () => {
-      window.removeEventListener('popstate', cancel)
-      cancel()
-    }
-  }, [location.key, deletion?.id])
+    setFlash(undefined)
+  }, [location.key, entry, state?.libraryDeletionPreviousKey])
 
-  useLayoutEffect(() => {
-    setFlash(current => current?.entry === entry ? current : undefined)
-  }, [entry])
+  /** Relit l'entrée native, y compris si React n'a pas encore rendu le remplacement. */
+  function activeState(current: Visit, id: number): DeletionState | undefined {
+    const native = history.state
+    const receipt: DeletionState | undefined = native?.usr
+    if (visit.current === current && continuesVisit(current, native?.key, receipt) &&
+      receipt?.videoDeletion?.id === id) return receipt
+  }
 
-  function complete(id: number) {
-    const current = libraryDeletionState(location)
-    if (history.state?.key !== location.key || current?.videoDeletion?.id !== id) return
-    const { videoDeletion: _, ...next } = current
+  function complete(current: Visit, id: number) {
+    const receipt = activeState(current, id)
+    if (!receipt) return
+    const { videoDeletion: _, ...next } = receipt
     // Consommer le message sans changer l'URL, la clé ni le contexte de repositionnement.
-    history.replaceState({ ...history.state, usr: { ...next, libraryDeletionEntry: entry } }, '')
-    setFlash({ entry })
+    history.replaceState({ ...history.state, usr: { ...next, libraryDeletionEntry: current.entry } }, '')
+    setFlash({ entry: current.entry })
   }
 
   useLayoutEffect(() => {
-    if (deletion && !deletion.pending) complete(deletion.id)
+    if (visit.current && deletion && !deletion.pending) complete(visit.current, deletion.id)
   }, [location.key, deletion?.id, deletion?.pending])
 
   useEffect(() => {
@@ -53,21 +77,19 @@ export function DeletionNotice() {
   }, [flash])
 
   async function retry(id: number) {
-    if (retrying.current) return
-    const controller = new AbortController()
-    retrying.current = controller
+    const current = visit.current
+    if (!current || current.retrying || !activeState(current, id)) return
+    current.retrying = true
     setBusy(true)
     setError('')
-    const active = () => !controller.signal.aborted && retrying.current === controller &&
-      history.state?.key === location.key && libraryDeletionState(location)?.videoDeletion?.id === id
     try {
-      const result = await deleteVideo(id, controller.signal)
-      if (active() && result === 'complete') complete(id)
+      // Quitter la vue invalide la réponse pour l'interface, pas le travail de purge.
+      if (await deleteVideo(id) === 'complete') complete(current, id)
     } catch {
-      if (active()) setError('Nettoyage non confirmé. Vous pouvez réessayer ; la vidéo reste supprimée.')
+      if (activeState(current, id)) setError('Nettoyage non confirmé. Vous pouvez réessayer ; la vidéo reste supprimée.')
     } finally {
-      if (retrying.current === controller) {
-        retrying.current = null
+      if (visit.current === current) {
+        current.retrying = false
         setBusy(false)
       }
     }

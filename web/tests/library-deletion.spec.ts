@@ -66,7 +66,9 @@ for (const destination of ['filtre', 'page', 'fiche', 'route'] as const) {
     await page.route('**/api/v1/videos/42', async route => {
       started()
       await gate
-      await route.fulfill({ status: destination === 'page' ? 500 : 204 })
+      await route.fulfill({ ...(destination === 'page'
+        ? { status: 500, json: { error: { code: 'internal_error' } } }
+        : { status: 204 }) })
     })
     await page.goto('/?has_note=true')
     await page.getByRole('button', { name: 'Réessayer le nettoyage' }).click()
@@ -77,7 +79,11 @@ for (const destination of ['filtre', 'page', 'fiche', 'route'] as const) {
     if (destination === 'route') await page.getByRole('link', { name: 'Ajouter une vidéo' }).click()
     const expected = { filtre: '/', page: '/?has_note=true&page=2', fiche: '/videos/43', route: '/videos/new' }
     await expect(page).toHaveURL(expected[destination])
+    const completed = page.waitForEvent('requestfinished', request =>
+      request.method() === 'DELETE' && request.url().endsWith('/api/v1/videos/42'))
     release()
+    await completed
+    await expect(page).toHaveURL(expected[destination])
     await expect(page.getByRole('complementary', { name: 'Résultat de suppression' })).toHaveCount(0)
     await page.goBack()
     await expect(page).toHaveURL('/?has_note=true')

@@ -270,3 +270,115 @@ test('suppression depuis une carte conserve les critères et corrige une derniè
   await page.goBack()
   await expect.poll(() => anchor.evaluate(element => Math.round(element.getBoundingClientRect().top))).toBe(top)
 })
+
+/** Permet de libérer séparément les lectures et la réponse du deuxième DELETE. */
+function deletionBarrier() {
+  let release!: () => void
+  const wait = new Promise<void>(resolve => { release = resolve })
+  return { wait, release }
+}
+
+for (const outcome of ['avant', '204', '202', '500', 'départ', 'chargement'] as const) {
+  test('C1 · réessai de nettoyage et correction de page : ' + outcome, async ({ page, request }) => {
+    const query = '/?has_note=true&sort=oldest&autre=conservé'
+    const resultURL = '/?has_note=true&sort=oldest&autre=conserv%C3%A9'
+    const video = await openVideo(page, request, 'c1-purge-' + outcome + '-' + test.info().retry)
+    const grid = deletionBarrier()
+    const destination = deletionBarrier()
+    const retry = deletionBarrier()
+    const started = deletionBarrier()
+    const finished = deletionBarrier()
+    const responseStatus = outcome === '202' ? 202 : outcome === '500' ? 500 : 204
+    let deletes = 0
+    let interrupted = false
+    page.on('requestfailed', req => {
+      if (req.method() === 'DELETE' && deletes === 2) interrupted = true
+    })
+    await page.route('**/api/v1/videos/' + video.id, async route => {
+      if (route.request().method() !== 'DELETE') return route.continue()
+      deletes++
+      if (deletes === 1) return route.fulfill({ status: 202, json: { status: 'purge_pending' } })
+      started.release()
+      await retry.wait
+      await route.fulfill({ status: responseStatus, ...(responseStatus === 202 ? { json: { status: 'purge_pending' } }
+        : responseStatus === 500 ? { json: { error: { code: 'internal_error' } } } : {}) })
+    })
+    page.on('requestfinished', req => {
+      if (req.method() === 'DELETE' && deletes === 2) finished.release()
+    })
+    await page.route('**/api/v1/library*', async route => {
+      const number = Number(new URL(route.request().url()).searchParams.get('page') ?? 1)
+      if (deletes && number === 2) await grid.wait
+      if (deletes && number === 1 && outcome === 'chargement') await destination.wait
+      const items = deletes ? [] : number === 2 ? [video] : []
+      return route.fulfill({ json: libraryPage(items, number, deletes ? 24 : 25) })
+    })
+    await page.goto(query + '&page=2')
+    const pageTwo = new URL(page.url()).search
+    await page.locator('.card-link').click()
+    await confirmDialog(page)
+    await page.getByRole('button', { name: 'Supprimer définitivement', exact: true }).click()
+    await expect(page).toHaveURL('/' + pageTwo)
+    const retryButton = page.getByRole('button', { name: 'Réessayer le nettoyage', exact: true })
+    const busy = page.getByRole('button', { name: 'Nettoyage en cours…', exact: true })
+    const success = page.getByText('Vidéo supprimée définitivement.', { exact: true })
+    await retryButton.click()
+    await started.wait
+    const historyLength = await page.evaluate(() => history.length)
+
+    if (outcome === 'avant') {
+      await page.clock.install()
+      retry.release()
+      await finished.wait
+      await expect(success).toBeVisible()
+      await page.clock.fastForward(3_000)
+    }
+    grid.release()
+    await expect(page).toHaveURL(resultURL)
+    expect(await page.evaluate(() => history.length)).toBe(historyLength)
+
+    if (outcome === 'avant') {
+      await expect(success).toBeVisible()
+      await page.clock.fastForward(2_001)
+      await expect(success).toHaveCount(0)
+    } else {
+      await expect(busy).toBeDisabled()
+      await busy.evaluate((button: HTMLButtonElement) => { button.click(); button.click() })
+      expect(deletes).toBe(2)
+      if (outcome === 'départ') {
+        await page.getByRole('link', { name: 'Ajouter une vidéo' }).click()
+        await expect(page).toHaveURL('/videos/new')
+        await page.goBack()
+        await expect(page).toHaveURL(resultURL)
+        await expect(retryButton).toBeEnabled()
+      }
+      retry.release()
+      await finished.wait
+      expect(interrupted).toBe(false)
+      if (outcome === 'départ' || responseStatus !== 204) {
+        await expect(retryButton).toBeEnabled()
+        await expect(success).toHaveCount(0)
+        if (responseStatus === 500) await expect(page.getByRole('alert')).toContainText('la vidéo reste supprimée')
+      } else {
+        await expect(success).toBeVisible()
+        if (outcome === 'chargement') await expect(page.getByText('Chargement de la bibliothèque…')).toBeVisible()
+      }
+    }
+    destination.release()
+    await expect(page).toHaveURL(resultURL)
+    expect(deletes).toBe(2)
+    if (outcome === 'départ' || responseStatus !== 204) {
+      await page.reload()
+      await expect(retryButton).toBeEnabled()
+    } else {
+      await page.goBack()
+      await expect(page).toHaveURL('/' + pageTwo)
+      await page.goForward()
+      await expect(page).toHaveURL(resultURL)
+      await expect(success).toHaveCount(0)
+      await page.reload()
+      await expect(success).toHaveCount(0)
+      await expect(retryButton).toHaveCount(0)
+    }
+  })
+}

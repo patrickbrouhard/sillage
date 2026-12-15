@@ -162,7 +162,15 @@ export function Library({ actionsHost }: { actionsHost: HTMLDivElement | null })
   const relocate = Boolean((deletion?.libraryDeletionEntry || deletion?.videoDeletion) && page && page.page > lastPage)
   useEffect(() => {
     if (relocate && history.state?.key === location.key) {
-      setParams(pageURL(lastPage).search, { replace: true, state: libraryDeletionState(location) })
+      const state = libraryDeletionState(location)
+      setParams(pageURL(lastPage).search, {
+        replace: true,
+        state: {
+          ...state,
+          libraryDeletionEntry: state?.libraryDeletionEntry ?? location.key,
+          libraryDeletionPreviousKey: location.key,
+        },
+      })
     }
   }, [relocate, lastPage, location.state])
 

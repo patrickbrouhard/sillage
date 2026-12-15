@@ -262,9 +262,10 @@ suppression des orphelins historiques non attribuables.
   ni dialogue de départ supplémentaire, puis remplace son entrée d'historique par la bibliothèque.
 - Le résultat de suppression s’affiche dès le retour en bibliothèque, indépendamment de la grille.
   Un `204` produit une notification pendant cinq secondes. Un `202` laisse un nettoyage incomplet
-  réessayable sur cette entrée, y compris au rechargement. Un réessai terminé après le départ de
-  l’entrée ne modifie pas la navigation ni la notification de destination. La reprise serveur
-  au démarrage reste indépendante de la présence du navigateur.
+  réessayable sur cette entrée, y compris au rechargement. Le repositionnement automatique
+  vers la dernière page valide conserve le réessai en cours et la durée du message.
+  Quitter la visite invalide sa réponse pour l’interface et laisse la purge se poursuivre.
+  La reprise serveur au démarrage reste indépendante de la présence du navigateur.
 - La fermeture du navigateur ne garantit toujours pas la conservation du brouillon en mémoire.
   Une vidéo supprimée depuis un autre onglet ne peut pas être recréée par un PUT tardif.
 

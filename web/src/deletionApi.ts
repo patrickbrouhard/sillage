@@ -10,9 +10,9 @@ export class DeletionError extends Error {
 }
 
 /** Répéter cette commande sur le même ID reprend uniquement sa purge autorisée. */
-export async function deleteVideo(id: number, signal?: AbortSignal): Promise<'complete' | 'pending'> {
+export async function deleteVideo(id: number): Promise<'complete' | 'pending'> {
   const response = await apiFetch(`/api/v1/videos/${id}`, {
-    method: 'DELETE', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000),
+    method: 'DELETE', signal: AbortSignal.timeout(15_000),
   })
   if (response.status === 204) return 'complete'
   if (response.status === 202 && (await response.json()).status === 'purge_pending') return 'pending'
