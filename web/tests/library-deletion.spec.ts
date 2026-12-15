@@ -179,8 +179,89 @@ test('deux entrées de purge conservent chacune leur notification', async ({ pag
   await expect(retry).toBeEnabled()
 })
 
+test('C4 · un aller-retour groupé invalide le résultat ancien et accepte un nouveau réessai', async ({ page }) => {
+  await deletionEntry(page, true)
+  await page.route('**/api/v1/library*', route => route.fulfill({ json: emptyPage() }))
+  let release!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  let requests = 0
+  await page.route('**/api/v1/videos/42', async route => {
+    if (++requests === 1) await gate
+    await route.fulfill({ status: 204 })
+  })
+  await page.goto('/?has_note=true')
+  const retry = page.getByRole('button', { name: 'Réessayer le nettoyage' })
+  await retry.click()
+  await expect.poll(() => requests).toBe(1)
+  // Livrer les deux événements avant que React puisse rendre l'entrée intermédiaire.
+  await page.evaluate(() => {
+    const original = history.state
+    const url = location.href
+    for (const state of [{ ...original, key: 'other', usr: null }, original]) {
+      history.replaceState(state, '', state === original ? url : '/?sort=oldest')
+      dispatchEvent(new PopStateEvent('popstate', { state }))
+    }
+  })
+  await expect(retry).toBeEnabled()
+  const finished = page.waitForEvent('requestfinished', req => req.method() === 'DELETE')
+  release()
+  await finished
+  await retry.click()
+  await expect(page.getByText('Vidéo supprimée définitivement.')).toBeVisible()
+  expect(requests).toBe(2)
+})
+
+test('C5 · en développement StrictMode conserve la confirmation directe', async ({ page }, info) => {
+  // Le build de production ne rejoue pas les effets de montage de React.
+  const { createServer } = await import('vite')
+  const server = await createServer({
+    configFile: false, cacheDir: info.outputPath('vite-cache'),
+    server: { host: '127.0.0.1', port: 0, hmr: false },
+  })
+  try {
+    await server.listen()
+    await deletionEntry(page, false)
+    await page.route('**/api/v1/**', route => {
+      const path = new URL(route.request().url()).pathname
+      if (path.endsWith('/session')) return route.fulfill({ json: { authenticated: true, csrf_token: 'fixture' } })
+      if (path.endsWith('/library')) return route.fulfill({ json: emptyPage() })
+      return route.fulfill({ json: { tags: [], publishers: [] } })
+    })
+    await page.goto(server.resolvedUrls!.local[0] + '?has_note=true')
+    await expect(page.getByText('Aucune vidéo pour ces filtres')).toBeVisible()
+    await expect(page.getByText('Vidéo supprimée définitivement.')).toBeVisible()
+    await page.reload()
+    await expect(page.getByText('Aucune vidéo pour ces filtres')).toBeVisible()
+    await expect(page.getByText('Vidéo supprimée définitivement.')).toHaveCount(0)
+  } finally {
+    await server.close()
+  }
+})
+
 test.describe('C2 · commandes avec une notification persistante', () => {
   test.use({ hasTouch: true })
+
+  test('C3 · une erreur de grille reste réessayable sous le message de purge', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 420 })
+    await deletionEntry(page, true)
+    let reads = 0
+    await page.route('**/api/v1/library*', route => ++reads === 1
+      ? route.fulfill({ status: 500 })
+      : route.fulfill({ json: emptyPage() }))
+    await page.route('**/api/v1/videos/42', route => route.fulfill({ status: 500 }))
+    await page.goto('/?has_note=true')
+    const reload = page.getByRole('button', { name: 'Réessayer', exact: true })
+    await expect(reload).toBeVisible()
+    const notice = page.getByRole('complementary', { name: 'Résultat de suppression' })
+    await notice.getByRole('button').tap()
+    await expect(notice.getByRole('alert')).toBeVisible()
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+    const box = (await reload.boundingBox())!
+    expect(box.y + box.height).toBeLessThan((await notice.boundingBox())!.y)
+    await reload.tap()
+    await expect(page.getByText('Aucune vidéo pour ces filtres')).toBeVisible()
+    await expect(notice.getByRole('button')).toBeEnabled()
+  })
 
   test('les filtres et la pagination restent utilisables au toucher à faible hauteur', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 420 })

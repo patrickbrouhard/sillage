@@ -157,28 +157,26 @@ export function Library({ actionsHost }: { actionsHost: HTMLDivElement | null })
   }
 
   const deletion = libraryDeletionState(location)
+  const deletionEntry = deletion?.libraryDeletionEntry ?? (deletion?.videoDeletion ? location.key : undefined)
   const originKey = deletion?.libraryRestoreKey
   const lastPage = page ? Math.max(1, Math.ceil(page.total / page.page_size)) : 1
-  const relocate = Boolean((deletion?.libraryDeletionEntry || deletion?.videoDeletion) && page && page.page > lastPage)
+  const relocate = Boolean(deletionEntry && page && page.page > lastPage)
   useEffect(() => {
     if (relocate && history.state?.key === location.key) {
-      const state = libraryDeletionState(location)
+      // Relire le reçu après la consommation éventuelle du succès par la notification.
       setParams(pageURL(lastPage).search, {
         replace: true,
-        state: {
-          ...state,
-          libraryDeletionEntry: state?.libraryDeletionEntry ?? location.key,
-          libraryDeletionPreviousKey: location.key,
-        },
+        state: { ...libraryDeletionState(location), libraryDeletionEntry: deletionEntry },
       })
     }
-  }, [relocate, lastPage, location.state])
+  }, [relocate, lastPage, location.key, deletionEntry])
 
   useLibraryHistory(location.key, Boolean(page && !relocate), originKey)
 
   return (
     <>
-      <DeletionNotice />
+      {/* Seul le repositionnement automatique conserve la même notification. */}
+      {deletionEntry && <DeletionNotice key={deletionEntry} />}
       <title>Bibliothèque · Sillage</title>
       <h1 className="sr-only">Bibliothèque</h1>
       {actionsHost && createPortal(<>
@@ -272,9 +270,7 @@ export function Library({ actionsHost }: { actionsHost: HTMLDivElement | null })
         </nav>}
       </>}
       {/* Le dégagement reste attaché à l'entrée, y compris après expiration du message. */}
-      {page?.items.length && (deletion?.libraryDeletionEntry || deletion?.videoDeletion)
-        ? <div className="library-deletion-clearance" aria-hidden="true" />
-        : null}
+      {deletionEntry && <div className="library-deletion-clearance" aria-hidden="true" />}
     </>
   )
 }

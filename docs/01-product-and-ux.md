@@ -261,9 +261,10 @@ suppression des orphelins historiques non attribuables.
 - Après confirmation métier, la fiche termine explicitement sa session sans tentative de sauvegarde
   ni dialogue de départ supplémentaire, puis remplace son entrée d'historique par la bibliothèque.
 - Le résultat de suppression s’affiche dès le retour en bibliothèque, indépendamment de la grille.
-  Il reste visible au bas de la fenêtre lors de la restauration du défilement. En fin de grille,
-  l’entrée conserve un dégagement pour atteindre les commandes sous le message, y compris quand
-  celui-ci disparaît. Un `204` produit une notification pendant cinq secondes. Un `202` laisse un nettoyage incomplet
+  Il reste visible au bas de la fenêtre lors de la restauration du défilement. L’entrée conserve
+  un dégagement en fin de contenu pour atteindre les commandes, même si la grille est vide ou
+  en erreur. Cet espace reste stable à la disparition du message.
+  Un `204` produit une notification pendant cinq secondes. Un `202` laisse un nettoyage incomplet
   réessayable sur cette entrée, y compris au rechargement. Le repositionnement automatique
   vers la dernière page valide conserve le réessai en cours et la durée du message.
   Quitter la visite invalide sa réponse pour l’interface et laisse la purge se poursuivre.
