@@ -119,18 +119,24 @@ export function Library({ actionsHost }: { actionsHost: HTMLDivElement | null })
   }, [attempt, query])
 
   function update(change: (next: URLSearchParams) => void) {
-    const next = new URLSearchParams(params)
+    // Une seconde interaction peut arriver avant le rendu du changement précédent.
+    if (window.location.pathname !== location.pathname) return
+    const current = new URLSearchParams(window.location.search)
+    const next = new URLSearchParams(current)
     next.delete('page')
     change(next)
-    if (next.toString() !== params.toString()) setParams(next)
+    if (next.toString() !== current.toString()) setParams(next)
   }
 
   /** Canonicalise la sélection avant d'ajouter un critère à une URL fournie manuellement. */
   function addTag(value: string) {
     update(next => {
-      if (rawTagIDs.length !== tagIDs.length) {
+      const raw = next.getAll('tag_id')
+      const distinct = new Set(raw.map(id => libraryID(id) ?? id))
+      if (raw.length > maxTags || distinct.size >= maxTags || distinct.has(value)) return
+      if (raw.length !== distinct.size) {
         next.delete('tag_id')
-        tagIDs.forEach(id => next.append('tag_id', id))
+        distinct.forEach(id => next.append('tag_id', id))
       }
       next.append('tag_id', value)
     })
@@ -221,7 +227,7 @@ export function Library({ actionsHost }: { actionsHost: HTMLDivElement | null })
                 if (value === undefined) next.delete(key)
                 else {
                   // Les variantes décimales d'un même tag constituent un seul critère.
-                  for (const raw of rawTagIDs) {
+                  for (const raw of next.getAll(key)) {
                     if ((libraryID(raw) ?? raw) === value) next.delete(key, raw)
                   }
                 }

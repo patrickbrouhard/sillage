@@ -108,3 +108,67 @@ test('la confirmation expire pendant le chargement et le repositionnement reste 
   await page.reload()
   await expect(page.getByText('Vidéo supprimée définitivement.')).toHaveCount(0)
 })
+
+test('une erreur de grille conserve le message, la relance et le contexte', async ({ page }) => {
+  await page.clock.install()
+  await deletionEntry(page, false, '?page=2&autre=conserv%C3%A9')
+  let reads = 0
+  await page.route('**/api/v1/library*', route => {
+    const number = Number(new URL(route.request().url()).searchParams.get('page') ?? 1)
+    if (++reads === 1) return route.fulfill({ status: 500 })
+    return route.fulfill({ json: emptyPage(number) })
+  })
+  // L'URL native encode la valeur étrangère avant la lecture.
+  await page.goto('/?page=2&autre=conservé')
+  await expect(page.getByRole('alert')).toContainText('La bibliothèque n’a pas pu être chargée')
+  await expect(page.getByText('Vidéo supprimée définitivement.')).toBeVisible()
+  await page.clock.fastForward(5_001)
+  await page.getByRole('button', { name: 'Réessayer', exact: true }).click()
+  await expect(page).toHaveURL('/?autre=conserv%C3%A9')
+  await expect(page.getByRole('heading', { name: 'Votre bibliothèque est encore vide' })).toBeVisible()
+  await expect(page.getByText('Vidéo supprimée définitivement.')).toHaveCount(0)
+})
+
+test('deux entrées de purge conservent chacune leur notification', async ({ page }) => {
+  await deletionEntry(page, true)
+  let release!: () => void
+  let started!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  const received = new Promise<void>(resolve => { started = resolve })
+  await page.route('**/api/v1/library*', route => route.fulfill({ json: emptyPage(
+    Number(new URL(route.request().url()).searchParams.get('page') ?? 1), 30,
+  ) }))
+  await page.route('**/api/v1/videos/42', async route => {
+    started()
+    await gate
+    await route.fulfill({ status: 204 })
+  })
+  await page.route('**/api/v1/videos/43', route => route.fulfill({ status: 202, json: { status: 'purge_pending' } }))
+  await page.goto('/?has_note=true')
+  const retry = page.getByRole('button', { name: 'Réessayer le nettoyage' })
+  await retry.click()
+  await received
+  await page.getByRole('link', { name: 'Suivante' }).click()
+  await page.evaluate(() => {
+    history.replaceState({
+      ...history.state, usr: {
+        libraryDeletionEntry: 'retour-43',
+        videoDeletion: { id: 43, pending: true },
+      },
+    }, '')
+  })
+  await page.reload()
+  release()
+  await expect(retry).toBeEnabled()
+  const second = page.waitForRequest(request => request.method() === 'DELETE' && request.url().endsWith('/api/v1/videos/43'))
+  await retry.click()
+  await second
+  await expect(retry).toBeEnabled()
+  await expect(page).toHaveURL('/?has_note=true&page=2')
+  await page.goBack()
+  await expect(page).toHaveURL('/?has_note=true')
+  await expect(retry).toBeEnabled()
+  await page.goForward()
+  await expect(page).toHaveURL('/?has_note=true&page=2')
+  await expect(retry).toBeEnabled()
+})
