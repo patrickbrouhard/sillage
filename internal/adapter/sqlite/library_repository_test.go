@@ -203,6 +203,9 @@ func BenchmarkLibraryV2(b *testing.B) {
 				name  string
 				query library.Query
 			}{
+				// Une page valide au-delà du total isole le comptage et sa transaction.
+				{"count", library.Query{Page: library.MaxPage}},
+				{"count-filtered", library.Query{Page: library.MaxPage, TagIDs: []video.TagID{1, 2}, HasMedia: &no, HasTranscript: &no, HasNote: &yes}},
 				{"newest", library.Query{}},
 				{"deep", library.Query{Page: int64((size-1)/library.PageSize + 1)}},
 				{"title", library.Query{Sort: library.TitleAsc}},
