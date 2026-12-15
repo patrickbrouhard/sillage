@@ -26,7 +26,9 @@ export function useLibraryHistory(key: string, ready: boolean, replacementKey?: 
     const storageKey = storagePrefix + key
     let restored: ScrollPosition | undefined
     try {
-      const value = sessionStorage.getItem(storagePrefix + (replacementKey || key))
+      // Après une suppression, l'entrée de départ sert uniquement au premier retour.
+      const value = sessionStorage.getItem(storageKey)
+        ?? (replacementKey ? sessionStorage.getItem(storagePrefix + replacementKey) : null)
       if (value) restored = JSON.parse(value)
     } catch { /* Le stockage peut être indisponible en navigation privée. */ }
 

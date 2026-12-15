@@ -239,7 +239,9 @@ test('un refus après une réponse perdue ne relance pas l’autosauvegarde', as
 })
 
 test('suppression depuis une carte conserve les critères et corrige une dernière page vide', async ({ page, request }) => {
+  await page.setViewportSize({ width: 375, height: 800 })
   const video = await openVideo(page, request, 'trdelvidLibraryV2')
+  const remaining = Array.from({ length: 24 }, (_, i) => ({ ...video, id: 1_000_000 + i }))
   let deleted = false
   await page.route('**/api/v1/videos/' + video.id, async route => {
     if (route.request().method() !== 'DELETE') return route.continue()
@@ -249,7 +251,8 @@ test('suppression depuis une carte conserve les critères et corrige une derniè
   })
   await page.route('**/api/v1/library*', async route => {
     const number = Number(new URL(route.request().url()).searchParams.get('page') ?? 1)
-    await route.fulfill({ json: libraryPage(deleted ? [] : [video], number, deleted ? 24 : 25) })
+    const items = deleted && number === 1 ? remaining : deleted ? [] : [video]
+    await route.fulfill({ json: libraryPage(items, number, deleted ? 24 : 25) })
   })
   await page.goto('/?has_note=true&sort=oldest&page=2')
   await page.locator('.video-card .card-link').click()
@@ -259,4 +262,11 @@ test('suppression depuis une carte conserve les critères et corrige une derniè
   await expect(page).toHaveURL('/?has_note=true&sort=oldest')
   await expect(page.getByRole('status').filter({ hasText: 'Vidéo supprimée définitivement.' })).toBeVisible()
   expect((await request.get('/api/v1/videos/' + video.id)).status()).toBe(404)
+  const anchor = page.locator('#library-video-1000007')
+  await anchor.evaluate(element => window.scrollTo(0, window.scrollY + element.getBoundingClientRect().top + 18))
+  const top = await anchor.evaluate(element => Math.round(element.getBoundingClientRect().top))
+  await anchor.getByRole('link', { name: /^Consulter/ }).click()
+  await expect(page).toHaveURL('/videos/1000007')
+  await page.goBack()
+  await expect.poll(() => anchor.evaluate(element => Math.round(element.getBoundingClientRect().top))).toBe(top)
 })
