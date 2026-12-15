@@ -31,6 +31,8 @@ async function setup(page: Page, request: APIRequestContext, content = 'alpha om
   await page.goto(`/videos/${video.id}`)
   const editor = page.getByRole('textbox', { name: 'Note Markdown' })
   await expect(editor).toBeVisible()
+  // L'éditeur peut apparaître avant le chargement du script qui installe le lecteur simulé.
+  await page.waitForFunction(() => Boolean(window.youtubeTest?.players.at(-1)))
   await expect(page.getByText('Chargement du lecteur YouTube…')).toHaveCount(0)
   await page.evaluate(() => {
     const player = window.youtubeTest.players.at(-1)!
