@@ -109,11 +109,13 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
   const method = (init.method ?? 'GET').toUpperCase()
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) headers.set('X-CSRF-Token', state.csrf)
   const response = await fetch(input, { ...init, headers, credentials: 'same-origin' })
+  init.signal?.throwIfAborted()
   if (response.status === 401) {
     if (generation === epoch) lock()
     throw new AuthenticationError()
   }
   if (response.status === 403 && (await response.clone().json().catch(() => null))?.error?.code === 'csrf_invalid') {
+    init.signal?.throwIfAborted()
     if (generation === epoch) { lock(); void refreshSession() }
     throw new AuthenticationError()
   }

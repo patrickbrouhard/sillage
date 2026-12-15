@@ -1,0 +1,110 @@
+import type { Page } from '@playwright/test'
+import { expect, libraryPage, test } from './fixtures'
+
+/** Prépare une entrée identique à celle produite par une suppression confirmée. */
+async function deletionEntry(page: Page, pending: boolean, query = '?has_note=true') {
+  await page.addInitScript(({ pending, query }) => {
+    if (location.pathname === '/' && location.search === query && !history.state?.usr) {
+      history.replaceState({
+        ...history.state, usr: {
+          libraryDeletionEntry: 'retour-42',
+          videoDeletion: { id: 42, pending },
+        },
+      }, '')
+    }
+  }, { pending, query })
+}
+
+function emptyPage(number = 1, total = 0) {
+  return libraryPage([], number, total)
+}
+
+for (const status of [202, 204, 500]) {
+  test('un réessai différé reste sur son entrée pour HTTP ' + status, async ({ page }) => {
+    let release!: () => void
+    let requests = 0
+    const gate = new Promise<void>(resolve => { release = resolve })
+    await deletionEntry(page, true)
+    await page.route('**/api/v1/library*', route => route.fulfill({ json: emptyPage() }))
+    await page.route('**/api/v1/videos/42', async route => {
+      requests++
+      await gate
+      await route.fulfill({ status, ...(status === 202 ? { json: { status: 'purge_pending' } } : {}) })
+    })
+    await page.goto('/?has_note=true')
+    const retry = page.getByRole('button', { name: 'Réessayer le nettoyage' })
+    await retry.click()
+    await expect(page.getByRole('button', { name: 'Nettoyage en cours…' })).toBeDisabled()
+    release()
+    if (status === 204) {
+      await expect(page.getByText('Vidéo supprimée définitivement.')).toBeVisible()
+      await expect(retry).toHaveCount(0)
+    } else {
+      await expect(retry).toBeEnabled()
+      await expect(page.getByText('Nettoyage non confirmé.', { exact: false })).toHaveCount(status === 500 ? 1 : 0)
+    }
+    await expect(page).toHaveURL('/?has_note=true')
+    expect(requests).toBe(1)
+  })
+}
+
+for (const destination of ['filtre', 'page', 'fiche', 'route'] as const) {
+  test('un résultat de nettoyage obsolète laisse la destination intacte : ' + destination, async ({ page }) => {
+    let release!: () => void
+    let started!: () => void
+    const received = new Promise<void>(resolve => { started = resolve })
+    const gate = new Promise<void>(resolve => { release = resolve })
+    await deletionEntry(page, true)
+    await page.route('**/api/v1/library*', route => {
+      const current = new URL(route.request().url()).searchParams
+      const mock = {
+        id: 43, tags: [], has_media: false, has_note: true, has_transcript: false,
+        sources: [{ id: 43, title: 'Une autre vidéo', publisher: null, provider: 'youtube' }],
+      }
+      return route.fulfill({ json: libraryPage([mock], Number(current.get('page') ?? 1), 30) })
+    })
+    await page.route('**/api/v1/videos/42', async route => {
+      started()
+      await gate
+      await route.fulfill({ status: destination === 'page' ? 500 : 204 })
+    })
+    await page.goto('/?has_note=true')
+    await page.getByRole('button', { name: 'Réessayer le nettoyage' }).click()
+    await received
+    if (destination === 'filtre') await page.getByRole('button', { name: 'Retirer le filtre : Avec note' }).click()
+    if (destination === 'page') await page.getByRole('link', { name: 'Suivante' }).click()
+    if (destination === 'fiche') await page.getByRole('link', { name: 'Consulter : Une autre vidéo' }).click()
+    if (destination === 'route') await page.getByRole('link', { name: 'Ajouter une vidéo' }).click()
+    const expected = { filtre: '/', page: '/?has_note=true&page=2', fiche: '/videos/43', route: '/videos/new' }
+    await expect(page).toHaveURL(expected[destination])
+    release()
+    await expect(page.getByRole('complementary', { name: 'Résultat de suppression' })).toHaveCount(0)
+    await page.goBack()
+    await expect(page).toHaveURL('/?has_note=true')
+    await expect(page.getByRole('button', { name: 'Réessayer le nettoyage' })).toBeEnabled()
+    await page.goForward()
+    await expect(page).toHaveURL(expected[destination])
+  })
+}
+
+test('la confirmation expire pendant le chargement et le repositionnement reste possible', async ({ page }) => {
+  await page.clock.install()
+  await deletionEntry(page, false, '?page=2')
+  let release!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/v1/library*', async route => {
+    const number = Number(new URL(route.request().url()).searchParams.get('page') ?? 1)
+    if (number === 2) await gate
+    await route.fulfill({ json: emptyPage(number) })
+  })
+  await page.goto('/?page=2')
+  await expect(page.getByText('Vidéo supprimée définitivement.')).toBeVisible()
+  await expect(page.getByText('Chargement de la bibliothèque…')).toBeVisible()
+  await page.clock.fastForward(5_001)
+  await expect(page.getByText('Vidéo supprimée définitivement.')).toHaveCount(0)
+  release()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('heading', { name: 'Votre bibliothèque est encore vide' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('Vidéo supprimée définitivement.')).toHaveCount(0)
+})

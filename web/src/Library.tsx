@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { errorMessage } from './api'
+import { libraryDeletionState } from './deletionHistory'
 import { DeletionNotice } from './DeletionNotice'
 import { LibraryFilters } from './LibraryFilters'
 import { LibraryCombobox } from './LibraryCombobox'
@@ -143,19 +144,21 @@ export function Library({ actionsHost }: { actionsHost: HTMLDivElement | null })
     return { pathname: '/', search: next.toString() }
   }
 
-  const deletion = location.state?.videoDeletion
-  const originKey = location.state?.libraryRestoreKey as string | undefined
+  const deletion = libraryDeletionState(location)
+  const originKey = deletion?.libraryRestoreKey
   const lastPage = page ? Math.max(1, Math.ceil(page.total / page.page_size)) : 1
-  const relocate = Boolean(deletion && page && page.page > lastPage)
+  const relocate = Boolean((deletion?.libraryDeletionEntry || deletion?.videoDeletion) && page && page.page > lastPage)
   useEffect(() => {
-    if (relocate) setParams(pageURL(lastPage).search, { replace: true, state: location.state })
+    if (relocate && history.state?.key === location.key) {
+      setParams(pageURL(lastPage).search, { replace: true, state: libraryDeletionState(location) })
+    }
   }, [relocate, lastPage, location.state])
 
   useLibraryHistory(location.key, Boolean(page && !relocate), originKey)
 
   return (
     <>
-      {!relocate && (!deletion || state.status !== 'loading') && <DeletionNotice />}
+      <DeletionNotice />
       <title>Bibliothèque · Sillage</title>
       <h1 className="sr-only">Bibliothèque</h1>
       {actionsHost && createPortal(<>

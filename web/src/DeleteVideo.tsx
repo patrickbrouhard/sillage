@@ -40,7 +40,7 @@ export function DeleteVideo({ videoID, title, session, onPrepare, onRefused }: {
       const search = typeof origin?.search === 'string' && origin.search.startsWith('?') ? origin.search : ''
       navigate({ pathname: '/', search }, {
         replace: true,
-        state: { libraryRestoreKey: origin?.key, videoDeletion: { id: videoID, pending: result === 'pending' } },
+        state: { libraryDeletionEntry: location.key, libraryRestoreKey: origin?.key, videoDeletion: { id: videoID, pending: result === 'pending' } },
       })
     } catch (error) {
       if (!uncertain.current && (error instanceof DeletionError || error instanceof AuthenticationError)) {
