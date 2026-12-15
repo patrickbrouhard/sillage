@@ -3,10 +3,14 @@ import { test, expect, libraryPage } from './fixtures'
 
 /** Chaque scénario possède sa vidéo afin de ne pas supprimer les fixtures partagées. */
 async function openVideo(page: Page, request: APIRequestContext, external: string) {
-  const response = await request.post('/api/v1/videos', { data: { url: 'https://youtu.be/' + external } })
-  expect(response.ok()).toBeTruthy()
+  const { repeatEachIndex, retry } = test.info()
+  const fixtureID = repeatEachIndex || retry ? external + '-' + repeatEachIndex + '-' + retry : external
+  const response = await request.post('/api/v1/videos', { data: { url: 'https://youtu.be/' + fixtureID } })
+  expect(response.status()).toBe(201)
   const video = await response.json()
-  await request.put(`/api/v1/videos/${video.id}/note`, { data: { content_md: 'Texte initial', expected_revision: 0 } })
+  expect(video.sources[0].external_id).toBe(fixtureID)
+  const saved = await request.put(`/api/v1/videos/${video.id}/note`, { data: { content_md: 'Texte initial', expected_revision: 0 } })
+  expect(saved.ok()).toBeTruthy()
   await page.goto('/videos/' + video.id)
   await expect(page.getByRole('textbox', { name: 'Note Markdown' })).toContainText('Texte initial')
   return video
@@ -282,7 +286,7 @@ for (const outcome of ['avant', '204', '202', '500', 'départ', 'chargement'] as
   test('C1 · réessai de nettoyage et correction de page : ' + outcome, async ({ page, request }) => {
     const query = '/?has_note=true&sort=oldest&autre=conservé'
     const resultURL = '/?has_note=true&sort=oldest&autre=conserv%C3%A9'
-    const video = await openVideo(page, request, 'c1-purge-' + outcome + '-' + test.info().retry)
+    const video = await openVideo(page, request, 'trc1purge-' + outcome)
     const grid = deletionBarrier()
     const destination = deletionBarrier()
     const retry = deletionBarrier()
@@ -395,7 +399,7 @@ for (const scenario of [
   test('C2 · notification et repère après un retour profond : ' + name, async ({ page, request }) => {
     await page.setViewportSize({ width: scenario.width, height: scenario.height })
     await page.emulateMedia({ colorScheme: scenario.theme })
-    const video = await openVideo(page, request, 'c2-notice-' + name + '-' + test.info().retry)
+    const video = await openVideo(page, request, 'trc2notice-' + name)
     const cards = Array.from({ length: 24 }, (_, i) => ({ ...video, id: i === 17 ? video.id : 1_000_000 + i }))
     // À 1440 px, la carte 17 est en cinquième rangée. Sur mobile, elle est bien après le premier écran.
     const anchorIndex = scenario.width === 1440 ? 16 : scenario.keep ? 16 : 17
