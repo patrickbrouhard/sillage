@@ -710,6 +710,7 @@ main.library-main { padding: 20px 32px 48px; }
 .video-card .card-content { padding: 13px; }
 .video-card h2 { margin-bottom: 6px; }
 .video-card .publisher { margin-bottom: 0; }
+.video-card .publisher + .publisher { margin-top: 4px; }
 .video-card .tags { margin-top: 10px; }
 .video-card:hover { border-color: var(--border); background: light-dark(#fbfcff, #1d2b43); }
 .library-thumbnail { position: relative; }
