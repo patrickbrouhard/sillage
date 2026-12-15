@@ -70,10 +70,13 @@ export function Library({ actionsHost }: { actionsHost: HTMLDivElement | null })
   const location = useLocation()
   const [params, setParams] = useSearchParams()
   const query = new URLSearchParams([...params].filter(([key]) => libraryKeys.includes(key))).toString()
-  const rawTagIDs = params.getAll('tag_id')
-  const tagIDs = [...new Set(rawTagIDs.map(value => libraryID(value) ?? value))]
+  const rawTagKey = JSON.stringify(params.getAll('tag_id'))
+  const rawTagIDs = useMemo(() => JSON.parse(rawTagKey) as string[], [rawTagKey])
+  const tagsSelected = useMemo(() => new Set(rawTagIDs.map(value => libraryID(value) ?? value)), [rawTagIDs])
+  const tagIDs = [...tagsSelected]
   const publisherValue = params.get('publisher_id')
   const publisherID = publisherValue === null ? null : libraryID(publisherValue)
+  const publisherSelected = useMemo(() => new Set(publisherID === null ? [] : [publisherID]), [publisherID])
   const tagLimit = tagIDs.length >= maxTags || rawTagIDs.length > maxTags
   const catalog = useTagCatalog()
   const publishers = useLibraryPublishers()
@@ -83,8 +86,8 @@ export function Library({ actionsHost }: { actionsHost: HTMLDivElement | null })
   const page = state.status === 'ready' ? state.page : undefined
 
   const activeTagOptions = useMemo(() =>
-    catalog.tags.map(tag => ({ id: tag.id, label: tag.name })), [catalog.tags])
-  const publisherOptions = useMemo(() => publishers.values.map(publisher => ({
+    catalog.tags.filter(tag => catalogID(tag.id) !== null).map(tag => ({ id: tag.id, label: tag.name })), [catalog.tags])
+  const publisherOptions = useMemo(() => publishers.values.filter(publisher => catalogID(publisher.id) !== null).map(publisher => ({
     id: publisher.id,
     label: publisherLabel(publisher, String(publisher.id)),
     detail: publisher.provider + ' · ' + publisher.external_id,
@@ -167,10 +170,7 @@ export function Library({ actionsHost }: { actionsHost: HTMLDivElement | null })
       {actionsHost && createPortal(<>
         <LibraryFilters count={criteria.length}>
           <LibraryCombobox label="Filtrer par tag" placeholder="Rechercher un tag…"
-            options={tagLimit ? [] : activeTagOptions.filter(tag => {
-              const id = catalogID(tag.id)
-              return id !== null && !tagIDs.includes(id)
-            })}
+            options={activeTagOptions} excluded={tagsSelected} disabled={tagLimit}
             onSelect={addTag} />
           {tagLimit && <p className="muted">Limite de 32 tags sélectionnés.</p>}
           {catalog.loading && <p className="muted">Chargement des tags…</p>}
@@ -179,10 +179,7 @@ export function Library({ actionsHost }: { actionsHost: HTMLDivElement | null })
             <button type="button" className="button" onClick={catalog.refresh}>Réessayer les tags</button>
           </div>}
           <LibraryCombobox label="Filtrer par compte de publication" placeholder="Nom ou identifiant externe…"
-            options={publisherOptions.filter(p => {
-              const id = catalogID(p.id)
-              return id !== null && id !== publisherID
-            })}
+            options={publisherOptions} excluded={publisherSelected}
             onSelect={value => setCriterion('publisher_id', value)} />
           {publishers.loading && <p className="muted">Chargement des comptes de publication…</p>}
           {publishers.error && <div role="alert" className="notice error">
