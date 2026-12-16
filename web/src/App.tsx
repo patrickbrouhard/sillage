@@ -23,7 +23,7 @@ export function App() {
     const focusSearch = location.pathname === '/search' && location.state?.focusSearch
     if (focusSearch) document.getElementById('global-search')?.focus({ preventScroll: true })
     else if (previousPath.current !== location.pathname) main.current?.focus({ preventScroll: true })
-    if (previousPath.current !== location.pathname) window.scrollTo(0, 0)
+    if (location.pathname !== "/" && previousPath.current !== location.pathname) window.scrollTo(0, 0)
     previousPath.current = location.pathname
   }, [location.pathname, location.key])
   const searchHeader = location.pathname === '/' || location.pathname === '/search'

@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures'
+import { libraryPage, expect, test } from './fixtures'
 import type { APIRequestContext, Page } from '@playwright/test'
 import { extractTranscript, transcriptCitation } from '../src/transcriptSelection'
 import { createElement } from 'react'
@@ -319,7 +319,7 @@ test('une nouvelle vidéo abandonne la sélection et la position de la précéde
   await request.put('/api/v1/videos/' + other.id + '/note', {
     data: { content_md: 'Autre note', expected_revision: 0 },
   })
-  await page.route('**/api/v1/videos', route => route.fulfill({ json: { videos: [other] } }))
+  await page.route('**/api/v1/library', route => route.fulfill({ json: libraryPage([other]) }))
   await page.route('**/videos/' + other.id + '/sources/*/transcript', route => route.fulfill({ json: {
     language: 'fr', provenance: 'youtube_auto', last_fetched_at: '2026-10-14T10:00:00Z',
     items: fragments,

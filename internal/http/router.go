@@ -107,6 +107,14 @@ func NewRouter(
 	return r
 }
 
+// WithLibrary expose la consultation paginée sous la frontière commune de session.
+func WithLibrary(next http.Handler, service handlers.LibraryService) http.Handler {
+	r := chi.NewRouter()
+	r.Get("/api/v1/library", handlers.BrowseLibrary(service))
+	r.Mount("/", next)
+	return r
+}
+
 // WithSearch ajoute le parcours de recherche au routeur existant.
 func WithSearch(next http.Handler, service handlers.SearchService) http.Handler {
 	r := chi.NewRouter()

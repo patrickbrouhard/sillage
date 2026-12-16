@@ -695,7 +695,7 @@ html:has(.site-navigation[open]) { overflow: hidden; }
 main:has(.search-page-title) { padding-top: 24px; }
 
 /* La bibliothèque garde une densité propre, indépendante des pages de travail. */
-main.library-main { padding: 20px 32px 48px; }
+main.library-main { max-width: none; padding: 20px 32px 48px; }
 .library-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 16px; }
 .library-summary:empty { display: none; }
 .library-count { border: 0; padding: 0; margin: 0; }
@@ -710,6 +710,7 @@ main.library-main { padding: 20px 32px 48px; }
 .video-card .card-content { padding: 13px; }
 .video-card h2 { margin-bottom: 6px; }
 .video-card .publisher { margin-bottom: 0; }
+.card-metadata + .publisher { margin-top: 4px; }
 .video-card .tags { margin-top: 10px; }
 .video-card:hover { border-color: var(--border); background: light-dark(#fbfcff, #1d2b43); }
 .library-thumbnail { position: relative; }
@@ -945,7 +946,29 @@ html:has(.images-selector:modal, .image-viewer:modal) { overflow: hidden; scroll
 /* La commande destructive reste séparée des métadonnées et lisible dans les deux thèmes. */
 .video-deletion { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--border); }
 .video-delete-dialog { max-width: min(36rem, calc(100vw - 2rem)); }
-.deletion-notice { margin-block: 1rem; }
+/* Le message flotte hors du flux que la bibliothèque repositionne. */
+.library-main { --deletion-notice-height: min(16rem, 55dvh); --deletion-notice-bottom: max(12px, env(safe-area-inset-bottom)); }
+.deletion-notice {
+  position: fixed;
+  z-index: 4;
+  inset-inline-end: 12px;
+  inset-block-end: var(--deletion-notice-bottom);
+  inline-size: max-content;
+  max-inline-size: min(26rem, calc(100% - 24px));
+  max-block-size: var(--deletion-notice-height);
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 4px 20px #0003;
+}
+.deletion-notice p { margin: 0; }
+.deletion-notice .button, .deletion-notice [role="alert"] { margin-block-start: 8px; }
+.deletion-notice [role="alert"] { color: var(--error); }
+.deletion-notice [aria-disabled="true"] { opacity: .55; cursor: wait; }
+.library-deletion-clearance { block-size: calc(var(--deletion-notice-height) + var(--deletion-notice-bottom)); }
 
 .player-chapters {
   display: flex;
@@ -973,3 +996,20 @@ html:has(.images-selector:modal, .image-viewer:modal) { overflow: hidden; scroll
 .chapters-insert-all { display: flex; align-items: center; gap: .5rem; text-align: left; }
 .chapters-insert-all svg { flex: none; }
 .player-chapters [aria-disabled="true"] { opacity: .65; cursor: default; }
+
+.library-sort { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.library-sort select, .library-presence select {
+  max-width: 100%; min-height: 34px; padding: 3px 6px; font: inherit;
+  color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+}
+.library-presence { display: grid; gap: 6px; }
+.library-presence label { display: grid; grid-template-columns: minmax(0, 1fr) 88px; align-items: center; gap: 8px; }
+.library-tag-filter .tag-options small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.library-pages { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin-block: 20px; }
+.video-card .publisher a { position: relative; z-index: 2; color: inherit; text-underline-offset: 3px; }
+.video-card .publisher a:hover { color: var(--text); }
+/* Sous la largeur de lecture du nom, le groupe d’icônes passe à la ligne. */
+.card-metadata { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 12px; }
+.card-metadata .publisher { flex: 1 1 12rem; min-inline-size: 0; }
+.card-indicators { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-inline-size: 100%; margin: 0 0 0 auto; padding: 0; list-style: none; color: var(--muted); }
+.card-indicators li { display: flex; position: relative; z-index: 2; }

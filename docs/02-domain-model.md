@@ -6,6 +6,12 @@ Documents complémentaires : [Product & UX](01-product-and-ux.md), [Architecture
 
 **Convention :** sauf mention **futur / non implémenté**, les règles décrivent le modèle en vigueur. Les noms précis des colonnes, contraintes et migrations restent vérifiables dans les migrations SQL ; les types Go et les services constituent la référence pour les API internes.
 
+La [consultation de la bibliothèque](library.md) calcule la présence du média depuis
+les `MediaFile`, celle d’une transcription depuis les acquisitions des sources et
+celle de la note depuis son Markdown brut. L’absence de texte non blanc ne change
+ni l’existence de la note ni sa révision. La première source de présentation vient
+de l’ordre de lecture des sources, sans rôle métier supplémentaire.
+
 ## 1. Principes et relations
 
 `Video` est l'objet de connaissance central, indépendant de la plateforme ou du fichier par lequel on y accède. Les métadonnées de provenance appartiennent à `VideoSource` ; le contenu utilisateur et les représentations conservées sont rattachés à l'identité Sillage appropriée.

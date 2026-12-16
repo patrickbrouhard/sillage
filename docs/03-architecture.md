@@ -100,6 +100,13 @@ un fichier. Pour les téléchargements, il lit la provenance de la seule source 
 la vidéo. Ces vérifications couvrent aussi les requêtes Range et la consultation périodique
 de l'état, à partir de requêtes SQLite qui n'accèdent pas au chapitrage.
 
+### Consultation paginée de la bibliothèque
+
+Le port ciblé de `internal/library` fournit la même consultation à REST et MCP.
+L’adaptateur SQLite sélectionne les vidéos avant leurs relations et lit l’ensemble de la
+page sous un instantané. Le service de découverte de `internal/video` interroge les dépôts
+de tags et de publishers pour les catalogues paginés MCP. [Contrats et persistance](library.md)
+
 ### 2.2 Publishers, personnes et tags
 
 `PublisherService` et `PersonService` portent la création, la résolution d'identité externe, les associations explicites, les tags et les parcours de consultation. `PublisherRepository` et `PersonRepository` restent spécialisés. Une chaîne YouTube est identifiée par `channel_id` ; son nom peut être inconnu. Aucun nom ou handle n'autorise la fusion automatique de personnes ou publishers.

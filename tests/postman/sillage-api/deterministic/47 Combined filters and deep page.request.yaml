@@ -1,0 +1,16 @@
+$kind: http-request
+method: GET
+headers:
+  Cookie: "sillage_session={{sessionToken}}"
+  X-CSRF-Token: "{{csrfToken}}"
+url: "{{baseUrl}}/api/v1/library?tag_id=1&tag_id=1&tag_id=2&publisher_id=42&has_media=false&has_transcript=true&has_note=false&sort=duration_desc&page=1001"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      pm.test("JSON response", () => pm.expect(pm.response.headers.get("Content-Type")).to.match(/^application\/json(?:;|$)/i));
+      pm.test("Library page", () => pm.expect(pm.response.json()).to.deep.eql({
+          items: [], page: 1001, page_size: 24, total: 0, has_more: false
+      }));
+    language: text/javascript
+order: 47000

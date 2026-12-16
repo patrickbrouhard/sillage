@@ -26,6 +26,7 @@ import (
 	"github.com/patrickbrouhard/sillage/internal/auth"
 	"github.com/patrickbrouhard/sillage/internal/deletion"
 	api "github.com/patrickbrouhard/sillage/internal/http"
+	"github.com/patrickbrouhard/sillage/internal/library"
 	"github.com/patrickbrouhard/sillage/internal/logging"
 	"github.com/patrickbrouhard/sillage/internal/media"
 	"github.com/patrickbrouhard/sillage/internal/note"
@@ -278,12 +279,15 @@ func run(ctx context.Context, cfg config) (result error) {
 		return fmt.Errorf("initialize captures: %w", err)
 	}
 	defer captures.Close()
-	tags := video.NewTagService(sqlite.NewTagRepository(db))
+	tagRepository := sqlite.NewTagRepository(db)
+	publisherRepository := sqlite.NewPublisherRepository(db)
+	tags := video.NewTagService(tagRepository)
 	notes := note.NewService(sqlite.NewNoteRepository(db))
 	searches := search.NewService(sqlite.NewSearchRepository(db))
+	browse := library.NewService(sqlite.NewLibraryRepository(db))
 	var handler http.Handler = api.NewRouter(
 		downloads,
-		video.NewPublisherService(sqlite.NewPublisherRepository(db), provider),
+		video.NewPublisherService(publisherRepository, provider),
 		video.NewPersonService(sqlite.NewPersonRepository(db)),
 		notes,
 		tags,
@@ -295,10 +299,18 @@ func run(ctx context.Context, cfg config) (result error) {
 	handler = api.WithDeletion(handler, deletions)
 	handler = api.WithChapters(handler, video.NewChapterService(videos, provider, activity), cfg.postTimeout)
 	handler = api.WithSearch(handler, searches)
+	handler = api.WithLibrary(handler, browse)
 	handler = api.WithPlayback(handler, playback.NewService(sqlite.NewPlaybackRepository(db)))
 	var transport http.Handler
 	if cfg.mcpEnabled {
-		mcp, err := mcpa.New(ctx, mcpa.Readers{Search: searches, Videos: service, Transcripts: transcripts, Notes: notes}, []string{publicURL}, mcpa.Writers{Videos: service, Transcripts: transcripts, Tags: tags, Notes: notes})
+		mcp, err := mcpa.New(ctx, mcpa.Readers{
+			Library:     browse,
+			Catalog:     video.NewDiscoveryService(tagRepository, publisherRepository),
+			Search:      searches,
+			Videos:      service,
+			Transcripts: transcripts,
+			Notes:       notes,
+		}, []string{publicURL}, mcpa.Writers{Videos: service, Transcripts: transcripts, Tags: tags, Notes: notes})
 		if err != nil {
 			return err
 		}

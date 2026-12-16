@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures'
+import { libraryPage, expect, test } from './fixtures'
 import type { Page } from '@playwright/test'
 import type { Tag, Video } from '../src/api'
 
@@ -101,7 +101,7 @@ test('classe deux vidéos via Go/SQLite et conserve les associations partagées'
   await page.goto(filterURL!)
   await expect(page.getByRole('heading', { name: 'Aucune vidéo pour ce tag' })).toBeVisible()
   await page.getByRole('button', { name: /^Filtres/ }).click()
-  await expect(page.getByRole('option', { name, exact: true })).toBeVisible()
+  await expect(page.getByRole('option', { name, exact: true })).toHaveCount(0)
   const catalog: { tags: Tag[] } = await (await request.get('/api/v1/tags')).json()
   expect(catalog.tags).toContainEqual(expect.objectContaining({ ...second.tags[0] }))
 })
@@ -235,12 +235,12 @@ test('les descriptions sont indépendantes, intégrales et utilisables au clavie
   await expect(descriptions.nth(0)).not.toHaveAttribute('open')
 })
 
-for (const query of ['tag_id=invalid', 'tag_id=0', 'tag_id=1&tag_id=2']) {
+for (const query of ['tag_id=invalid', 'tag_id=0']) {
   test(`un filtre invalide reste explicite : ${query}`, async ({ page }) => {
-    await page.goto('/?' + query)
-    await expect(page.getByRole('alert')).toContainText(/invalide|Un seul filtre/)
+    await page.goto('/?sort=oldest&' + query)
+    await expect(page.getByRole('alert')).toContainText('invalide')
     await page.getByRole('button', { name: /^Retirer le filtre de tag/ }).click()
-    await expect(page).toHaveURL('/')
+    await expect(page).toHaveURL('/?sort=oldest')
     await expect(page.getByRole('link', { name: 'Consulter : Comprendre SQLite et ses transactions' })).toBeVisible()
   })
 }
@@ -254,6 +254,7 @@ test('un filtre inconnu ne prétend pas que toute la bibliothèque est vide', as
 
 test('une réponse de mutation abandonnée ne modifie pas la fiche suivante', async ({ page }) => {
   await mockDetail(page)
+  await page.route('**/api/v1/library', route => route.continue({ url: route.request().url() + '?sort=oldest' }))
   let release: () => void = () => {}
   let complete: () => void = () => {}
   const gate = new Promise<void>((resolve) => { release = resolve })
@@ -286,22 +287,22 @@ test('un ancien filtre lent ne remplace pas la sélection suivante', async ({ pa
   await page.route('**/api/v1/tags', (route) => route.fulfill({ json: { tags: [
     { id: 101, name: 'Premier filtre' }, { id: 102, name: 'Second filtre' },
   ] } }))
-  await page.route('**/api/v1/videos?tag_id=101', async (route) => {
+  await page.route('**/api/v1/library?tag_id=101', async (route) => {
     await gate
-    await route.fulfill({ json: { videos: [{ ...fixture, sources: [{ ...fixture.sources[0], title: 'Ancien résultat' }] }] } })
+    await route.fulfill({ json: libraryPage([{ ...fixture, sources: [{ ...fixture.sources[0], title: 'Ancien résultat' }] }]) })
     complete()
   })
-  await page.route('**/api/v1/videos?tag_id=102', (route) => route.fulfill({ json: { videos: [fixture] } }))
+  await page.route('**/api/v1/library?tag_id=101&tag_id=102', (route) => route.fulfill({ json: libraryPage([fixture]) }))
   await page.goto('/?tag_id=101')
   await expect(page.getByRole('status')).toContainText('Chargement')
   await page.getByRole('button', { name: /^Filtres/ }).click()
-  await page.getByLabel('Filtrer par tag').fill('Second')
+  await page.getByRole('combobox', { name: 'Filtrer par tag' }).fill('Second')
   await page.getByRole('option', { name: 'Second filtre', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Vidéo de classement' })).toBeVisible()
   release()
   await done
   await expect(page.getByRole('heading', { name: 'Ancien résultat' })).toHaveCount(0)
-  await expect(page.locator('.active-filter')).toContainText('Second filtre')
+  await expect(page.locator('.active-filter').last()).toContainText('Second filtre')
 })
 
 test('un échec de retrait conserve le tag et permet une nouvelle tentative', async ({ page }) => {
@@ -337,10 +338,10 @@ test('le dialogue garde le clavier dans la modale et restaure le déclencheur', 
 
 test('la bibliothèque reste lisible quand le catalogue échoue', async ({ page }) => {
   await page.route('**/api/v1/tags', (route) => route.fulfill({ status: 500, json: { error: { code: 'internal_error' } } }))
-  await page.goto('/')
+  await page.goto('/?sort=oldest')
   await expect(page.getByRole('link', { name: 'Consulter : Comprendre SQLite et ses transactions' })).toBeVisible()
   await page.getByRole('button', { name: /^Filtres/ }).click()
-  await expect(page.getByRole('alert')).toContainText('indépendante du catalogue')
+  await expect(page.getByRole('alert')).toContainText('Le serveur a rencontré une erreur')
   await page.getByRole('button', { name: 'Réessayer les tags' }).click()
   await expect(page.getByRole('link', { name: 'Consulter : Comprendre SQLite et ses transactions' })).toBeVisible()
 })

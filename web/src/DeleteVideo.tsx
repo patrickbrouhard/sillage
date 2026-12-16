@@ -1,6 +1,6 @@
 import { useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { AuthenticationError } from './auth'
 import { deleteVideo, DeletionError } from './deletionApi'
 import type { NoteSession } from './noteSession'
@@ -14,6 +14,7 @@ export function DeleteVideo({ videoID, title, session, onPrepare, onRefused }: {
   onRefused: () => void
 }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const snapshot = useSyncExternalStore(session.subscribe, session.snapshot)
   const dialog = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -35,7 +36,12 @@ export function DeleteVideo({ videoID, title, session, onPrepare, onRefused }: {
       // Le garde de navigation observe l'abandon explicite avant le changement de route.
       flushSync(() => session.confirmDeletion())
       dialog.current?.close()
-      navigate('/', { replace: true, state: { videoDeletion: { id: videoID, pending: result === 'pending' } } })
+      const origin = location.state?.libraryOrigin
+      const search = typeof origin?.search === 'string' && origin.search.startsWith('?') ? origin.search : ''
+      navigate({ pathname: '/', search }, {
+        replace: true,
+        state: { libraryDeletionEntry: location.key, libraryRestoreKey: origin?.key, videoDeletion: { id: videoID, pending: result === 'pending' } },
+      })
     } catch (error) {
       if (!uncertain.current && (error instanceof DeletionError || error instanceof AuthenticationError)) {
         session.resumeAfterDeletionRefused()

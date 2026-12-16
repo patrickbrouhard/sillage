@@ -55,7 +55,16 @@ func (b *textBudget) tags(tags []tagDTO) {
 	}
 }
 
-// payloadLowerBound inspecte uniquement les quatre DTO de l'adapter.
+// libraryPublisher compte les données publiées sans confondre un nom inconnu et vide.
+func (b *textBudget) libraryPublisher(p libraryPublisherDTO) {
+	b.add(p.Provider)
+	b.add(p.ExternalID)
+	if p.Name != nil {
+		b.add(*p.Name)
+	}
+}
+
+// payloadLowerBound inspecte les contenus potentiellement volumineux des DTO de lecture.
 // Ce prévol refuse tôt les textes échappés et les grandes listes timed ; il ne
 // prétend ni calculer la taille finale exacte, ni borner le stockage déjà chargé.
 func payloadLowerBound(value any, limit int) int {
@@ -113,6 +122,32 @@ func payloadLowerBound(value any, limit int) int {
 			if budget.bytes > limit {
 				break
 			}
+		}
+	case listPageDTO[libraryVideoDTO]:
+		for _, video := range out.Items {
+			budget.tags(video.Tags)
+			budget.bytes += 2 * len(video.Sources) * len(`{"id":0,"provider":"","title":"","duration_ms":0,"publisher":0,"has_media":true,"has_transcript":true}`)
+			for _, source := range video.Sources {
+				budget.add(source.Provider)
+				budget.add(source.Title)
+				if source.Publisher != nil {
+					budget.libraryPublisher(*source.Publisher)
+				}
+				if budget.bytes > limit {
+					break
+				}
+			}
+			if budget.bytes > limit {
+				break
+			}
+		}
+	case listPageDTO[publisherDiscoveryDTO]:
+		for _, item := range out.Items {
+			budget.libraryPublisher(item.libraryPublisherDTO)
+		}
+	case listPageDTO[tagDiscoveryDTO]:
+		for _, item := range out.Items {
+			budget.add(item.Name)
 		}
 	}
 	return budget.bytes

@@ -91,3 +91,8 @@ export const test = base.extend({
 })
 
 export { expect }
+
+/** Enveloppe paginée des scénarios qui isolent l'interface du serveur. */
+export function libraryPage<T>(items: T[], page = 1, total = items.length) {
+  return { items, page, total, page_size: 24, has_more: page * 24 < total }
+}

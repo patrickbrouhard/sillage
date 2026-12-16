@@ -47,27 +47,6 @@ export interface Video {
   person_ids: number[]
 }
 
-/** Lit la bibliothèque locale ; l'annulation empêche les réponses devenues inutiles. */
-export async function listVideos(signal: AbortSignal, tagID?: string): Promise<Video[]> {
-  const query = tagID === undefined ? '' : '?' + new URLSearchParams({ tag_id: tagID })
-  const response = await apiFetch('/api/v1/videos' + query, { signal })
-  if (!response.ok) {
-    if (response.status === 400) {
-      throw await responseError(
-        response,
-        'Le filtre est invalide.',
-        'Le filtre de tag est invalide. Retirez-le pour retrouver la bibliothèque.',
-      )
-    }
-    throw new Error('Impossible de charger la bibliothèque. Réessayez dans un instant.')
-  }
-  const body: { videos: Video[] } = await response.json()
-  if (!Array.isArray(body.videos)) {
-    throw new Error('La réponse du serveur est invalide.')
-  }
-  return body.videos
-}
-
 /** Erreur REST identifiée par un code stable, sans dépendre du message du serveur. */
 export class APIError extends Error {
   readonly code: string

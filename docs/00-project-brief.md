@@ -35,7 +35,7 @@ repère temporel ou capturer une image sans interrompre son travail de rédactio
 
 ### 3.3 Retrouver et réutiliser une connaissance
 
-Aujourd’hui, l’utilisateur filtre sa bibliothèque par tag, recherche dans les métadonnées,
+Aujourd’hui, l’utilisateur filtre sa bibliothèque par tags, publisher et présence de contenus, recherche dans les métadonnées,
 les tags directs et les notes, ou cherche un passage dans une transcription ouverte.
 Il peut aussi autoriser un agent externe à lire une transcription et à rédiger une note
 de synthèse en citant ses sources.

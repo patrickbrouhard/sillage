@@ -25,7 +25,7 @@ Le [démarrage Docker interactif](#démarrage-rapide-avec-docker) reste égaleme
 ## Fonctionnalités disponibles
 
 - **Bibliothèque** : ajout de vidéos YouTube par URL, extraction des métadonnées avec `yt-dlp`, détection des doublons et consultation des fiches.
-- **Classement** : catalogue partagé sur `/tags` avec compteurs, renommage et suppression ; filtre de bibliothèque par tag ; associations explicites des comptes de publication et personnes, accessibles par REST.
+- **Classement** : catalogue partagé sur `/tags` avec compteurs, renommage et suppression ; bibliothèque paginée avec filtres par tags, publisher et présence de contenus ; associations explicites des comptes de publication et personnes, accessibles par REST.
 - **Espace de travail** : lecteur vidéo, note Markdown et transcription, avec mise en page adaptée aux écrans desktop et mobile. En-tête compact, navigation latérale, thèmes clair/sombre/système et panneaux Note/Informations.
 - **Chapitres** : acquisition et actualisation par source, sommaire interactif et insertion dans la note.
 - **Notes** : éditeur CodeMirror 6, lecture Markdown/GFM, sauvegarde automatique, protection par révision contre les écrasements concurrents, historique Undo/Redo et références temporelles interactives.
@@ -33,7 +33,7 @@ Le [démarrage Docker interactif](#démarrage-rapide-avec-docker) reste égaleme
 - **Lecture distante et locale** : lecteur YouTube ou HTML5 natif, conservation volontaire d'une vidéo avec `yt-dlp`, reprise de lecture par source, suivi du téléchargement, consultation des propriétés techniques, suppression explicite du fichier et bascule entre lecteurs. Si le fichier est disponible à l'ouverture, **Local** est sélectionné en premier ; aucune lecture ne démarre automatiquement.
 - **Captures PNG** : extraction d'une image au temps courant avec `ffmpeg`, insertion dans la note et conservation indépendante du fichier vidéo et du Markdown qui la référence.
 - **Recherche globale** : titres et descriptions des sources, publishers, tags directs et notes ; résultats paginés, extraits et explications.
-- **MCP** : quatre lectures et quatre outils d’enrichissement, avec des permissions administrées depuis le Web.
+- **MCP** : sept lectures et quatre outils d’enrichissement, avec des permissions administrées depuis le Web.
 - **API REST** : accès aux vidéos, notes, tags, transcriptions, publishers, personnes, fichiers locaux et captures.
 
 La recherche **dans une transcription ouverte** reste distincte de la recherche globale, qui n’indexe pas les transcriptions.
@@ -256,7 +256,8 @@ Les corps JSON sont validés strictement : types de données, champs inconnus, U
 | Méthode | Route | Comportement |
 | --- | --- | --- |
 | `POST` | `/api/v1/videos` | Ajoute une URL YouTube ; `201` à la création, `200` si elle est déjà connue, sans rafraîchissement implicite |
-| `GET` | `/api/v1/videos` | Bibliothèque sous `{"videos": [...]}` ; filtre facultatif `?tag_id=7` |
+| `GET` | `/api/v1/library` | [Bibliothèque paginée, tri et filtres combinables](docs/library.md) |
+| `GET` | `/api/v1/videos` | Liste exhaustive sous `{"videos": [...]}` ; filtre facultatif `?tag_id=7` |
 | `GET` | `/api/v1/videos/{id}` | Détail de la vidéo et de ses sources |
 
 ```bash
@@ -613,7 +614,6 @@ Les instructions de travail propres au dépôt sont dans [AGENTS.md](AGENTS.md).
 
 ## Prochaines étapes
 
-Le prochain jalon est **Bibliothèque V2**. Il vise à améliorer le classement, les filtres,
-les tris et la navigation à partir des données existantes. La [roadmap](docs/05-roadmap.md)
+La [Bibliothèque V2](docs/library.md) est disponible. Le prochain jalon est **Recherche globale V2**, qui porte sur les transcriptions conservées. La [roadmap](docs/05-roadmap.md)
 présente l’ordre prévu jusqu’à la première distribution publique. Les [questions ouvertes](docs/06-open-questions.md)
 distinguent les modalités à définir des pistes non planifiées.

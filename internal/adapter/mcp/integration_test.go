@@ -20,6 +20,7 @@ import (
 	"github.com/patrickbrouhard/sillage/internal/adapter/sqlite"
 	"github.com/patrickbrouhard/sillage/internal/adapter/ytdlp"
 	api "github.com/patrickbrouhard/sillage/internal/http"
+	libraryapp "github.com/patrickbrouhard/sillage/internal/library"
 	"github.com/patrickbrouhard/sillage/internal/note"
 	"github.com/patrickbrouhard/sillage/internal/search"
 	"github.com/patrickbrouhard/sillage/internal/transcript"
@@ -67,9 +68,11 @@ func testLibrary(t *testing.T) library {
 		db: db, videos: videos, notes: notes, transcripts: transcripts,
 		stored: sqlite.NewTranscriptRepository(db), snapshots: snapshots, root: root,
 		readers: Readers{
-			Videos: video.NewService(videos, forbiddenProvider{}),
-			Search: search.NewService(sqlite.NewSearchRepository(db)),
-			Notes:  notes, Transcripts: transcripts,
+			Library: libraryapp.NewService(sqlite.NewLibraryRepository(db)),
+			Catalog: video.NewDiscoveryService(sqlite.NewTagRepository(db), sqlite.NewPublisherRepository(db)),
+			Videos:  video.NewService(videos, forbiddenProvider{}),
+			Search:  search.NewService(sqlite.NewSearchRepository(db)),
+			Notes:   notes, Transcripts: transcripts,
 		},
 	}
 }

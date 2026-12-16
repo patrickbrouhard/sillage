@@ -49,9 +49,13 @@ func NormalizeTagName(name string) (TagName, error) {
 	if !utf8.ValidString(name) || name == "" || utf8.RuneCountInString(name) > MaxTagNameRunes {
 		return TagName{}, ErrInvalidInput
 	}
+	return TagName{Name: name, Key: CanonicalName(name)}, nil
+}
+
+// CanonicalName replie la casse en NFC en préservant les accents et la compatibilité des caractères.
+func CanonicalName(name string) string {
 	// Le repli peut décomposer des caractères : rétablir NFC après celui-ci.
-	key := norm.NFC.String(cases.Fold().String(norm.NFC.String(name)))
-	return TagName{Name: name, Key: key}, nil
+	return norm.NFC.String(cases.Fold().String(norm.NFC.String(name)))
 }
 
 // TagRepository garantit l'unicité et l'atomicité des associations en persistance.

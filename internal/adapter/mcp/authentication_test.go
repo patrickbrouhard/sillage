@@ -60,12 +60,17 @@ func TestAuthenticatedSDKClientAndRevocation(t *testing.T) {
 	clientHTTP := &http.Client{Transport: bearerTransport{base: server.Client().Transport, secret: secret}}
 	session := connectEndpoint(t, clientHTTP, server.URL+"/mcp", "2025-06-18")
 	listed, err := session.ListTools(ctx, &sdk.ListToolsParams{})
-	if err != nil || len(listed.Tools) != 4 {
+	if err != nil || len(listed.Tools) != 7 {
 		t.Fatal("tools", err)
 	}
 	result, err := session.CallTool(ctx, &sdk.CallToolParams{Name: "search_videos", Arguments: map[string]any{"query": ""}})
 	if err != nil || result.IsError {
 		t.Fatal("authenticated read", err)
+	}
+	for _, tool := range []string{"list_videos", "list_tags", "list_publishers"} {
+		if result := call(t, session, tool, map[string]any{}); result.IsError {
+			t.Fatalf("authenticated %s: %+v", tool, result)
+		}
 	}
 	if result, err := session.CallTool(ctx, &sdk.CallToolParams{Name: "save_note", Arguments: map[string]any{"video_id": 1, "content_md": "x", "expected_revision": 0}}); err == nil && !result.IsError {
 		t.Fatal("read key obtained write access")
@@ -79,7 +84,7 @@ func TestAuthenticatedSDKClientAndRevocation(t *testing.T) {
 		}
 		c := connectEndpoint(t, &http.Client{Transport: bearerTransport{base: server.Client().Transport, secret: credential}}, server.URL+"/mcp", "2026-07-28")
 		catalog, err := c.ListTools(ctx, &sdk.ListToolsParams{})
-		if err != nil || len(catalog.Tools) != 5 {
+		if err != nil || len(catalog.Tools) != 8 {
 			t.Fatal(scope, catalog, err)
 		}
 		if scope == createNote || scope == replaceNote {
@@ -148,7 +153,7 @@ func TestAuthenticatedSDKClientAndRevocation(t *testing.T) {
 	if err := keys.Revoke(ctx, key.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := session.CallTool(ctx, &sdk.CallToolParams{Name: "search_videos", Arguments: map[string]any{"query": ""}}); err == nil {
+	if _, err := session.CallTool(ctx, &sdk.CallToolParams{Name: "list_videos", Arguments: map[string]any{}}); err == nil {
 		t.Fatal("revoked credential accepted by existing client")
 	}
 }
