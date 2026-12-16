@@ -428,6 +428,9 @@ test('rendu stable des retours en clair/sombre, desktop/mobile et mouvement réd
   await page.goto('/videos/42')
   const command = page.locator('.transcript-acquisition')
   await expect(command).toBeEnabled()
+  // Le lecteur simulé retire son message de chargement à onReady. Attendre
+  // cette transition avant de figer l’horloge et de mesurer la barre située dessous.
+  await expect(page.locator('.youtube-frame:not([inert]) iframe')).toBeVisible()
   await page.clock.install()
   await page.clock.pauseAt(new Date(Date.now() + 1000))
   for (const width of [1440, 375, 320]) {
