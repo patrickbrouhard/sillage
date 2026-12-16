@@ -39,11 +39,14 @@ Un agent peut aussi importer cette URL avec `add_video` si le propriétaire lui 
 ### 1.2 Bibliothèque
 
 - La bibliothèque conserve son en-tête compact, la recherche globale, un titre de page accessible et sa grille responsive.
+  La grille utilise toute la largeur disponible, à raison de 24 vidéos par page.
   Le compteur indique le total des résultats. Le tri est accessible à côté du compteur. La pagination présente le numéro
   courant et les liens précédent et suivant en fonction des résultats.
 - Les cartes utilisent le titre, la durée, la miniature et le publisher de la première source REST. Le badge de
   provenance apparaît sur la miniature. Trois petites icônes accessibles signalent les contenus enregistrés au niveau
   de la vidéo, dans l’ordre média local, transcription, note non vide. Seuls les indicateurs positifs figurent sur la carte.
+  Sous le titre, le publisher est à gauche et les icônes à droite. Les noms longs restent lisibles sur plusieurs
+  lignes. Quand la carte manque de place, les icônes passent sous le publisher. Les tags gardent leur propre ligne.
   Lorsque le publisher filtré appartient à une autre source, son nom apparaît comme lien sur une ligne « Autre source ».
 - Le titre ouvre la fiche sur une surface étendue à la carte. Les tags et les noms de publishers possèdent leurs propres
   liens natifs, utilisables au clavier et dans un nouvel onglet. Chaque lien de filtre repart avec ce seul critère.

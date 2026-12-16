@@ -39,21 +39,23 @@ export function VideoCard({ video, publisherID, origin }: {
             {title}
           </Link>
         </h2>
-        <p className="publisher">{publisherLinkID
-          ? <Link to={'/?publisher_id=' + publisherLinkID}>{publisherName}</Link>
-          : publisherName}</p>
+        <div className="card-metadata">
+          <p className="publisher">{publisherLinkID
+            ? <Link to={'/?publisher_id=' + publisherLinkID}>{publisherName}</Link>
+            : publisherName}</p>
+          {available.length > 0 && <ul className="card-indicators" aria-label="Contenus de la vidéo">
+            {available.map(([key, label, icon]) => <li key={key} title={label}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={icon} />
+              </svg>
+              <span className="sr-only">{label}</span>
+            </li>)}
+          </ul>}
+        </div>
         {alternate && <p className="publisher">Autre source · <Link to={'/?publisher_id=' + alternate.id}>
           {alternate.name ?? 'Compte de publication sans nom'}
         </Link></p>}
-        {available.length > 0 && <ul className="card-indicators" aria-label="Contenus de la vidéo">
-          {available.map(([key, label, icon]) => <li key={key} title={label}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d={icon} />
-            </svg>
-            <span className="sr-only">{label}</span>
-          </li>)}
-        </ul>}
         {video.tags.length > 0 && (
           <ul className="tags" aria-label="Tags">
             {video.tags.map((tag) => <li key={tag.id}>

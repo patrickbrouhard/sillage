@@ -695,7 +695,7 @@ html:has(.site-navigation[open]) { overflow: hidden; }
 main:has(.search-page-title) { padding-top: 24px; }
 
 /* La bibliothèque garde une densité propre, indépendante des pages de travail. */
-main.library-main { padding: 20px 32px 48px; }
+main.library-main { max-width: none; padding: 20px 32px 48px; }
 .library-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 16px; }
 .library-summary:empty { display: none; }
 .library-count { border: 0; padding: 0; margin: 0; }
@@ -710,7 +710,7 @@ main.library-main { padding: 20px 32px 48px; }
 .video-card .card-content { padding: 13px; }
 .video-card h2 { margin-bottom: 6px; }
 .video-card .publisher { margin-bottom: 0; }
-.video-card .publisher + .publisher { margin-top: 4px; }
+.card-metadata + .publisher { margin-top: 4px; }
 .video-card .tags { margin-top: 10px; }
 .video-card:hover { border-color: var(--border); background: light-dark(#fbfcff, #1d2b43); }
 .library-thumbnail { position: relative; }
@@ -1008,5 +1008,8 @@ html:has(.images-selector:modal, .image-viewer:modal) { overflow: hidden; scroll
 .library-pages { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin-block: 20px; }
 .video-card .publisher a { position: relative; z-index: 2; color: inherit; text-underline-offset: 3px; }
 .video-card .publisher a:hover { color: var(--text); }
-.card-indicators { display: flex; align-items: center; gap: 8px; margin: 5px 0 0; padding: 0; list-style: none; color: var(--muted); }
+/* Sous la largeur de lecture du nom, le groupe d’icônes passe à la ligne. */
+.card-metadata { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 12px; }
+.card-metadata .publisher { flex: 1 1 12rem; min-inline-size: 0; }
+.card-indicators { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-inline-size: 100%; margin: 0 0 0 auto; padding: 0; list-style: none; color: var(--muted); }
 .card-indicators li { display: flex; position: relative; z-index: 2; }
